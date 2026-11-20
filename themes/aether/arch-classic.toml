@@ -1,0 +1,70 @@
+# Thème AETHER — Arch Classic
+# Toutes les sections sont modifiables ; [syntax], [prompt] et [window] sont facultatives.
+id = "arch-classic"
+name = "Arch Classic"
+variant = "dark"
+
+[ui]
+background = "#282828"
+surface = "#1d2021"
+surface_alt = "#3c3836"
+border = "#504945"
+text = "#ebdbb2"
+muted = "#928374"
+accent = "#fabd2f"
+danger = "#fb4934"
+success = "#b8bb26"
+warning = "#fe8019"
+
+[terminal]
+foreground = "#ebdbb2"
+background = "#282828"
+cursor = "#ebdbb2"
+cursor_text = "#282828"
+selection = "#504945"
+black = "#282828"
+red = "#cc241d"
+green = "#98971a"
+yellow = "#d79921"
+blue = "#458588"
+magenta = "#b16286"
+cyan = "#689d6a"
+white = "#a89984"
+bright_black = "#928374"
+bright_red = "#fb4934"
+bright_green = "#b8bb26"
+bright_yellow = "#fabd2f"
+bright_blue = "#83a598"
+bright_magenta = "#d3869b"
+bright_cyan = "#8ec07c"
+bright_white = "#ebdbb2"
+
+# Couleurs de la ligne tapée. argument = "command" : même couleur que la commande.
+[syntax]
+command = "#8ec07c"
+argument = "#ebdbb2"
+flag = "#d3869b"
+string = "#b8bb26"
+unknown = "#fb4934"
+variable = "#83a598"
+comment = "#928374"
+
+# Forme : twoline, powerline, pills, minimal, brackets, breadcrumb, box, badge, classic.
+[prompt]
+style = "brackets"
+symbol = "$"
+segments = ["user", "host", "path"]
+path_style = "name"
+transient = true
+
+[prompt.colors]
+user = "#b8bb26"
+host = "#83a598"
+path = "#fabd2f"
+git = "#fe8019"
+symbol = "#ebdbb2"
+connector = "#928374"
+
+[window]
+opacity = 1.0
+effect = "none"

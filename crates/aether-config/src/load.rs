@@ -109,10 +109,11 @@ pub fn load(paths: &ConfigPaths) -> Result<Config, Vec<ConfigError>> {
     let animations: Animations = parse_file(paths, "animations.toml", &mut errors);
     let user_keys: KeybindingsFile = parse_file(paths, "keybindings.toml", &mut errors);
     let profiles: ProfilesFile = parse_file(paths, "profiles.toml", &mut errors);
+    let plugins: PluginsFile = parse_file(paths, "plugins.toml", &mut errors);
     let themes = load_themes(&paths.themes_dir, &mut errors);
     let keybindings = resolve_keybindings(&user_keys, &mut errors);
 
-    let config = Config { main, appearance, animations, keybindings, profiles, themes };
+    let config = Config { main, appearance, animations, keybindings, profiles, plugins, themes };
     crate::validate::validate(&config, &mut errors);
     if errors.is_empty() {
         Ok(config)
@@ -129,10 +130,11 @@ pub fn builtin() -> Config {
     let appearance = parse_str("appearance.toml", defaults::config_file("appearance.toml"), &mut errors);
     let animations = parse_str("animations.toml", defaults::config_file("animations.toml"), &mut errors);
     let profiles = parse_str("profiles.toml", defaults::config_file("profiles.toml"), &mut errors);
+    let plugins = parse_str("plugins.toml", defaults::config_file("plugins.toml"), &mut errors);
     let keybindings = resolve_keybindings(&KeybindingsFile::default(), &mut errors);
     let themes = load_themes(Path::new("\0inexistant"), &mut errors);
     debug_assert!(errors.is_empty(), "{errors:?}");
-    Config { main, appearance, animations, keybindings, profiles, themes }
+    Config { main, appearance, animations, keybindings, profiles, plugins, themes }
 }
 
 pub fn known_actions() -> Vec<String> {
@@ -193,6 +195,7 @@ pub(crate) fn load_themes(dir: &Path, errors: &mut Vec<ConfigError>) -> BTreeMap
         match toml::from_str::<Theme>(text) {
             Ok(mut t) => {
                 t.builtin = true;
+                t.fill_defaults();
                 themes.insert(t.id.clone(), t);
             }
             Err(e) => errors.push(ConfigError::new(format!("themes/{path} (intégré)"), e.to_string())),
@@ -215,7 +218,8 @@ pub(crate) fn load_themes(dir: &Path, errors: &mut Vec<ConfigError>) -> BTreeMap
             }
         };
         match toml::from_str::<Theme>(&text) {
-            Ok(t) => {
+            Ok(mut t) => {
+                t.fill_defaults();
                 if let Some(prev) = user_ids.insert(t.id.clone(), file.clone()) {
                     errors.push(ConfigError::new(
                         label,

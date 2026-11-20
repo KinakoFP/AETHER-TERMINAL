@@ -9,10 +9,12 @@ pub mod edit;
 pub mod keys;
 pub mod load;
 pub mod schema;
+pub mod theme_ext;
 pub mod validate;
 
 pub use load::{builtin, known_actions, load, ConfigPaths};
 pub use schema::*;
+pub use theme_ext::*;
 
 /// Erreur de configuration rattachée à un fichier.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -49,8 +51,8 @@ mod tests {
     fn defaults_load_cleanly() {
         let (_d, paths) = fresh();
         let cfg = load(&paths).expect("la configuration par défaut doit être valide");
-        assert_eq!(cfg.appearance.theme, "catppuccin-mocha");
-        assert_eq!(cfg.themes.len(), 8);
+        assert_eq!(cfg.appearance.theme, "aether");
+        assert_eq!(cfg.themes.len(), 18);
         assert!(cfg.keybindings.iter().any(|b| b.keys == "ctrl+shift+t" && b.action == "tab.new"));
         assert!(cfg.keybindings.iter().any(|b| b.keys == "alt+d" && b.action == "pane.split.vertical"));
         assert!(cfg.profiles.auto_detect);
@@ -135,7 +137,7 @@ mod tests {
     #[test]
     fn custom_theme_is_loaded_and_validated() {
         let (_d, paths) = fresh();
-        let mut t = defaults::BUILTIN_THEMES[0].1.replace("id = \"catppuccin-mocha\"", "id = \"mon-theme\"");
+        let mut t = defaults::BUILTIN_THEMES[0].1.replace("id = \"aether\"", "id = \"mon-theme\"");
         fs::write(paths.themes_dir.join("custom/mon-theme.toml"), &t).unwrap();
         fs::write(paths.file("appearance.toml"), "theme = \"mon-theme\"\n").unwrap();
         let cfg = load(&paths).unwrap();

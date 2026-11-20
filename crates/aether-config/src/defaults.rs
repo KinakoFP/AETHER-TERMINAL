@@ -16,6 +16,16 @@ pub const CONFIG_FILES: &[(&str, &str)] = &[
 
 /// (chemin relatif dans `themes/`, contenu) des thèmes intégrés.
 pub const BUILTIN_THEMES: &[(&str, &str)] = &[
+    ("aether/aether.toml", include_str!("../../../themes/aether/aether.toml")),
+    ("aether/nebula.toml", include_str!("../../../themes/aether/nebula.toml")),
+    ("aether/minimal.toml", include_str!("../../../themes/aether/minimal.toml")),
+    ("aether/arch-classic.toml", include_str!("../../../themes/aether/arch-classic.toml")),
+    ("aether/hyprdots.toml", include_str!("../../../themes/aether/hyprdots.toml")),
+    ("aether/nordic.toml", include_str!("../../../themes/aether/nordic.toml")),
+    ("aether/neon-city.toml", include_str!("../../../themes/aether/neon-city.toml")),
+    ("aether/vampire-box.toml", include_str!("../../../themes/aether/vampire-box.toml")),
+    ("aether/paper.toml", include_str!("../../../themes/aether/paper.toml")),
+    ("aether/phosphor.toml", include_str!("../../../themes/aether/phosphor.toml")),
     ("catppuccin/catppuccin-mocha.toml", include_str!("../../../themes/catppuccin/catppuccin-mocha.toml")),
     ("catppuccin/catppuccin-latte.toml", include_str!("../../../themes/catppuccin/catppuccin-latte.toml")),
     ("tokyo-night/tokyo-night.toml", include_str!("../../../themes/tokyo-night/tokyo-night.toml")),

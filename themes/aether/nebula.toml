@@ -1,0 +1,70 @@
+# Thème AETHER — Nebula
+# Toutes les sections sont modifiables ; [syntax], [prompt] et [window] sont facultatives.
+id = "nebula"
+name = "Nebula"
+variant = "dark"
+
+[ui]
+background = "#1a1b26"
+surface = "#16161e"
+surface_alt = "#24283b"
+border = "#3b4261"
+text = "#c0caf5"
+muted = "#565f89"
+accent = "#7aa2f7"
+danger = "#f7768e"
+success = "#9ece6a"
+warning = "#e0af68"
+
+[terminal]
+foreground = "#c0caf5"
+background = "#1a1b26"
+cursor = "#c0caf5"
+cursor_text = "#1a1b26"
+selection = "#33467c"
+black = "#15161e"
+red = "#f7768e"
+green = "#9ece6a"
+yellow = "#e0af68"
+blue = "#7aa2f7"
+magenta = "#bb9af7"
+cyan = "#7dcfff"
+white = "#a9b1d6"
+bright_black = "#414868"
+bright_red = "#f7768e"
+bright_green = "#9ece6a"
+bright_yellow = "#e0af68"
+bright_blue = "#7aa2f7"
+bright_magenta = "#bb9af7"
+bright_cyan = "#7dcfff"
+bright_white = "#c0caf5"
+
+# Couleurs de la ligne tapée. argument = "command" : même couleur que la commande.
+[syntax]
+command = "#7dcfff"
+argument = "#bb9af7"
+flag = "#ff9e64"
+string = "#9ece6a"
+unknown = "#f7768e"
+variable = "#bb9af7"
+comment = "#565f89"
+
+# Forme : twoline, powerline, pills, minimal, brackets, breadcrumb, box, badge, classic.
+[prompt]
+style = "powerline"
+symbol = "❯"
+segments = ["user", "path", "git", "time"]
+transient = true
+
+[prompt.colors]
+user = "#7aa2f7"
+path = "#3b4261"
+git = "#9ece6a"
+time = "#565f89"
+symbol = "#bb9af7"
+connector = "#565f89"
+segment_text = "#1a1b26"
+
+[window]
+opacity = 0.88
+effect = "acrylic"

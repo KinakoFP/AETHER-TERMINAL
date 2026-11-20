@@ -16,6 +16,12 @@ copy_on_select = false
 # Appliqué au démarrage et à chaque rechargement de la configuration.
 launch_at_startup = false
 
+[shell]
+# Charge le moteur de prompt d'Aether dans PowerShell à l'ouverture : prompt du
+# thème, coloration de la ligne tapée, prompt transitoire. Mettez false si vous
+# utilisez oh-my-posh ou Starship. Réglable aussi par profil (integration = …).
+integration = true
+
 [topbar]
 enabled = true
 show_profile = true

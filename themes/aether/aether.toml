@@ -1,0 +1,70 @@
+# Thème AETHER — Aether
+# Toutes les sections sont modifiables ; [syntax], [prompt] et [window] sont facultatives.
+id = "aether"
+name = "Aether"
+variant = "dark"
+
+[ui]
+background = "#1e1e2e"
+surface = "#181825"
+surface_alt = "#313244"
+border = "#45475a"
+text = "#cdd6f4"
+muted = "#7f849c"
+accent = "#cba6f7"
+danger = "#f38ba8"
+success = "#a6e3a1"
+warning = "#f9e2af"
+
+[terminal]
+foreground = "#cdd6f4"
+background = "#1e1e2e"
+cursor = "#f5e0dc"
+cursor_text = "#1e1e2e"
+selection = "#585b70"
+black = "#45475a"
+red = "#f38ba8"
+green = "#a6e3a1"
+yellow = "#f9e2af"
+blue = "#89b4fa"
+magenta = "#f5c2e7"
+cyan = "#94e2d5"
+white = "#bac2de"
+bright_black = "#585b70"
+bright_red = "#f38ba8"
+bright_green = "#a6e3a1"
+bright_yellow = "#f9e2af"
+bright_blue = "#89b4fa"
+bright_magenta = "#f5c2e7"
+bright_cyan = "#94e2d5"
+bright_white = "#a6adc8"
+
+# Couleurs de la ligne tapée. argument = "command" : même couleur que la commande.
+[syntax]
+command = "#a6e3a1"
+argument = "#f9e2af"
+flag = "#fab387"
+string = "#94e2d5"
+unknown = "#f38ba8"
+variable = "#f5c2e7"
+comment = "#6c7086"
+
+# Forme : twoline, powerline, pills, minimal, brackets, breadcrumb, box, badge, classic.
+[prompt]
+style = "twoline"
+symbol = "❯"
+segments = ["user", "path", "git", "duration"]
+transient = true
+
+[prompt.colors]
+user = "#f5c2e7"
+host = "#94e2d5"
+path = "#89b4fa"
+git = "#a6e3a1"
+time = "#6c7086"
+symbol = "#cba6f7"
+connector = "#6c7086"
+
+[window]
+opacity = 0.9
+effect = "mica"

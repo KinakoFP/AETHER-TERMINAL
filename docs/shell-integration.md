@@ -1,50 +1,72 @@
 # Intégration shell
 
-La barre d'état peut afficher le **dossier courant** et le **code de sortie
-de la dernière commande**. Un terminal ne peut pas deviner ces informations :
-le shell doit les envoyer avec des séquences standard :
+Le moteur de ligne de commande `aether-prompt` dessine le prompt du thème
+actif, colore la ligne tapée, réduit les anciennes lignes (prompt
+transitoire) et envoie à la barre d'état le dossier courant et le code de
+sortie.
 
-| Séquence | Sens | Utilisée par |
-|---|---|---|
-| `OSC 7 ; file://hôte/chemin` | dossier courant | Bash, Zsh, Fish |
-| `OSC 9 ; 9 ; "C:\chemin"` | dossier courant | PowerShell (convention Windows Terminal) |
-| `OSC 133 ; D ; code` | fin de commande + code | tous |
+Les commandes d'Aether (`aether-prompt`, `aethemes`, `aefetch`…) sont rangées
+à côté de `aether-terminal.exe` ; Aether met ce dossier en tête du `PATH` de
+chaque onglet.
 
-Sans intégration, la barre d'état affiche « dossier : — » et le code de
-sortie n'apparaît que quand le shell lui-même se termine.
+## PowerShell : automatique
 
-Les scripts de `scripts/shell-integration/` ne font **rien** hors d'Aether
-(ils testent `TERM_PROGRAM=Aether`) et n'exécutent aucune autre commande.
-Aether ne modifie jamais vos fichiers de profil : c'est à vous d'ajouter la
-ligne.
+Les profils PowerShell 7 et Windows PowerShell chargent l'intégration tout
+seuls (après votre `$PROFILE`). Aucun fichier n'est modifié : Aether lance
+simplement `pwsh -NoExit -Command …`.
 
-## PowerShell
+Pour la désactiver (oh-my-posh, Starship…) :
 
-```powershell
-notepad $PROFILE
-# ajoutez :
-. "C:\chemin\vers\Aether-Terminal\scripts\shell-integration\aether.ps1"
+```toml
+# main.toml : pour tous les profils
+[shell]
+integration = false
+
+# ou profiles.toml : pour un seul profil
+[[profile]]
+id = "pwsh"
+integration = false
 ```
 
-## Bash / Zsh (Git Bash, WSL)
+## Zsh, Bash, Fish : une ligne à ajouter
+
+À mettre à la **fin** du fichier de démarrage :
 
 ```bash
-echo 'source "/chemin/vers/Aether-Terminal/scripts/shell-integration/aether.sh"' >> ~/.bashrc
+# ~/.zshrc
+eval "$(aether-prompt init zsh)"
+
+# ~/.bashrc  (Git Bash compris)
+eval "$(aether-prompt init bash)"
 ```
-
-Sous WSL, le dossier Windows est accessible via `/mnt/c/...`. Aether
-transmet `TERM_PROGRAM` à WSL via `WSLENV`.
-
-## Fish
 
 ```fish
-cp /chemin/vers/Aether-Terminal/scripts/shell-integration/aether.fish ~/.config/fish/conf.d/
+# ~/.config/fish/config.fish
+aether-prompt init fish | source
 ```
 
-## CMD
+Hors d'Aether, `aether-prompt` n'est pas dans le PATH : protégez la ligne si
+le même fichier sert ailleurs, par exemple
+`command -v aether-prompt >/dev/null && eval "$(aether-prompt init zsh)"`.
 
-CMD ne permet pas d'envoyer ces séquences de façon fiable : pas
-d'intégration.
+**Zsh** : pour la coloration de la ligne tapée, installez
+zsh-syntax-highlighting (`pacman -S zsh-syntax-highlighting` sous Arch,
+`apt install zsh-syntax-highlighting` sous Ubuntu/Debian). Le script le
+charge s'il le trouve et lui applique les couleurs du thème.
 
-Bonus : quand le dossier courant est connu et que c'est un chemin Windows
-(PowerShell avec intégration), un nouveau panneau (division) s'ouvre dans ce dossier.
+**WSL** : `aether-prompt.exe` (Windows) fonctionne depuis WSL mais lance un
+programme Windows à chaque commande. Plus rapide : compiler la version Linux
+dans la distribution (`cargo install --path crates/aether-cli` depuis le
+dépôt) puis utiliser la même ligne.
+
+## Changer de thème
+
+Le prompt est recalculé à chaque commande : après `aethemes config` ou un
+enregistrement dans le Studio, le nouveau thème s'applique à la commande
+suivante, couleurs de saisie comprises.
+
+## Anciens scripts
+
+`scripts/shell-integration/` contient encore des scripts légers qui
+n'envoient que le dossier courant et le code de sortie, sans changer votre
+prompt (pour ceux qui gardent oh-my-posh ou Starship).

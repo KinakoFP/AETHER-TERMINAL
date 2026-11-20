@@ -1,0 +1,69 @@
+# Thème AETHER — Vampire Box
+# Toutes les sections sont modifiables ; [syntax], [prompt] et [window] sont facultatives.
+id = "vampire-box"
+name = "Vampire Box"
+variant = "dark"
+
+[ui]
+background = "#282a36"
+surface = "#21222c"
+surface_alt = "#343746"
+border = "#44475a"
+text = "#f8f8f2"
+muted = "#6272a4"
+accent = "#bd93f9"
+danger = "#ff5555"
+success = "#50fa7b"
+warning = "#f1fa8c"
+
+[terminal]
+foreground = "#f8f8f2"
+background = "#282a36"
+cursor = "#f8f8f2"
+cursor_text = "#282a36"
+selection = "#44475a"
+black = "#21222c"
+red = "#ff5555"
+green = "#50fa7b"
+yellow = "#f1fa8c"
+blue = "#bd93f9"
+magenta = "#ff79c6"
+cyan = "#8be9fd"
+white = "#f8f8f2"
+bright_black = "#6272a4"
+bright_red = "#ff6e6e"
+bright_green = "#69ff94"
+bright_yellow = "#ffffa5"
+bright_blue = "#d6acff"
+bright_magenta = "#ff92df"
+bright_cyan = "#a4ffff"
+bright_white = "#ffffff"
+
+# Couleurs de la ligne tapée. argument = "command" : même couleur que la commande.
+[syntax]
+command = "#50fa7b"
+argument = "#f1fa8c"
+flag = "#ffb86c"
+string = "#f1fa8c"
+unknown = "#ff5555"
+variable = "#ff79c6"
+comment = "#6272a4"
+
+# Forme : twoline, powerline, pills, minimal, brackets, breadcrumb, box, badge, classic.
+[prompt]
+style = "box"
+symbol = "$"
+segments = ["time", "user", "path", "git"]
+transient = true
+
+[prompt.colors]
+user = "#ff79c6"
+path = "#bd93f9"
+git = "#50fa7b"
+time = "#8be9fd"
+symbol = "#ff79c6"
+connector = "#6272a4"
+
+[window]
+opacity = 0.95
+effect = "mica"

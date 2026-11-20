@@ -1,0 +1,69 @@
+# Thème AETHER — Neon City
+# Toutes les sections sont modifiables ; [syntax], [prompt] et [window] sont facultatives.
+id = "neon-city"
+name = "Neon City"
+variant = "dark"
+
+[ui]
+background = "#0b0614"
+surface = "#120a1f"
+surface_alt = "#1d1030"
+border = "#3a2257"
+text = "#d1f7ff"
+muted = "#8a7fa8"
+accent = "#ff2a6d"
+danger = "#ff2a6d"
+success = "#39ff88"
+warning = "#fcee0a"
+
+[terminal]
+foreground = "#d1f7ff"
+background = "#0b0614"
+cursor = "#05d9e8"
+cursor_text = "#0b0614"
+selection = "#3a2257"
+black = "#1d1030"
+red = "#ff2a6d"
+green = "#39ff88"
+yellow = "#fcee0a"
+blue = "#05d9e8"
+magenta = "#b967ff"
+cyan = "#00f0ff"
+white = "#d1f7ff"
+bright_black = "#3a2257"
+bright_red = "#ff5c8d"
+bright_green = "#6bffa6"
+bright_yellow = "#fff35c"
+bright_blue = "#4de8f2"
+bright_magenta = "#cf8fff"
+bright_cyan = "#5cf6ff"
+bright_white = "#ffffff"
+
+# Couleurs de la ligne tapée. argument = "command" : même couleur que la commande.
+[syntax]
+command = "#05d9e8"
+argument = "#fcee0a"
+flag = "#b967ff"
+string = "#39ff88"
+unknown = "#ff2a6d"
+variable = "#b967ff"
+comment = "#8a7fa8"
+
+# Forme : twoline, powerline, pills, minimal, brackets, breadcrumb, box, badge, classic.
+[prompt]
+style = "badge"
+symbol = "λ"
+segments = ["user", "path", "git"]
+transient = true
+
+[prompt.colors]
+user = "#fcee0a"
+path = "#05d9e8"
+git = "#d1f7ff"
+symbol = "#ff2a6d"
+connector = "#ff2a6d"
+segment_text = "#0b0614"
+
+[window]
+opacity = 0.82
+effect = "acrylic"

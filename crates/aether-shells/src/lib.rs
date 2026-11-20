@@ -37,6 +37,8 @@ pub struct Profile {
     pub env: BTreeMap<String, String>,
     pub theme: Option<String>,
     pub font_size: Option<f32>,
+    /// Intégration du moteur de prompt (None = réglage global).
+    pub integration: Option<bool>,
     /// `true` si détecté automatiquement, `false` si déclaré par l'utilisateur.
     pub detected: bool,
 }
@@ -53,6 +55,7 @@ impl Profile {
             env: BTreeMap::new(),
             theme: None,
             font_size: None,
+            integration: None,
             detected: true,
         }
     }
@@ -124,17 +127,13 @@ pub fn parse_reg_build(output: &str) -> Option<u32> {
 /// Numéro de build de Windows (ex. 22631), utile au moteur de rendu pour
 /// savoir si ConPTY gère le reflow. `None` hors Windows.
 pub fn windows_build() -> Option<u32> {
+    // Lecture directe du registre : aucun processus lancé (démarrage rapide).
     #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt;
-        let out = std::process::Command::new("reg")
-            .args(["query", r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "/v", "CurrentBuildNumber"])
-            .stdin(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .creation_flags(0x0800_0000)
-            .output()
-            .ok()?;
-        parse_reg_build(&String::from_utf8_lossy(&out.stdout))
+        use winreg::{enums::HKEY_LOCAL_MACHINE, RegKey};
+        let key = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion").ok()?;
+        let value: String = key.get_value("CurrentBuildNumber").ok()?;
+        value.trim().parse().ok()
     }
     #[cfg(not(windows))]
     {
@@ -142,7 +141,23 @@ pub fn windows_build() -> Option<u32> {
     }
 }
 
+/// Distributions WSL installées. Lance `wsl.exe --list`, qui peut prendre
+/// plusieurs secondes (démarrage du service WSL) : à appeler hors du chemin
+/// de démarrage. Vide hors Windows.
+pub fn detect_wsl() -> Vec<Profile> {
+    #[cfg(windows)]
+    {
+        windows::detect_wsl()
+    }
+    #[cfg(not(windows))]
+    {
+        Vec::new()
+    }
+}
+
 /// Shells installés sur cette machine, dans l'ordre de préférence.
+/// Rapide : simples vérifications de fichiers, aucun processus lancé
+/// (les distributions WSL viennent de [`detect_wsl`]).
 pub fn detect() -> Vec<Profile> {
     #[cfg(windows)]
     {
@@ -214,20 +229,21 @@ mod windows {
             ));
         }
 
-        if let Some(wsl) = env_path("SystemRoot", &["System32", "wsl.exe"]) {
-            let output = Command::new(wsl)
-                .args(["--list", "--quiet"])
-                .stdin(Stdio::null())
-                .stderr(Stdio::null())
-                .creation_flags(CREATE_NO_WINDOW)
-                .output();
-            if let Ok(o) = output {
-                if o.status.success() {
-                    out.extend(wsl_profiles(&parse_wsl_list(&o.stdout)));
-                }
-            }
-        }
         out
+    }
+
+    pub fn detect_wsl() -> Vec<Profile> {
+        let Some(wsl) = env_path("SystemRoot", &["System32", "wsl.exe"]) else { return Vec::new() };
+        let output = Command::new(wsl)
+            .args(["--list", "--quiet"])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW)
+            .output();
+        match output {
+            Ok(o) if o.status.success() => wsl_profiles(&parse_wsl_list(&o.stdout)),
+            _ => Vec::new(),
+        }
     }
 }
 
@@ -291,6 +307,9 @@ pub fn resolve(detected: Vec<Profile>, user: &[ProfileDef], auto_detect: bool) -
             if def.font_size.is_some() {
                 existing.font_size = def.font_size;
             }
+            if def.integration.is_some() {
+                existing.integration = def.integration;
+            }
             existing.detected = false;
         } else if !def.command.is_empty() {
             list.push(Profile {
@@ -303,6 +322,7 @@ pub fn resolve(detected: Vec<Profile>, user: &[ProfileDef], auto_detect: bool) -
                 env: def.env.clone(),
                 theme: def.theme.clone(),
                 font_size: def.font_size,
+                integration: def.integration,
                 detected: false,
             });
         }

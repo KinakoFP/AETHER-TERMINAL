@@ -1,7 +1,12 @@
-# Apparence. Thèmes intégrés : catppuccin-mocha, catppuccin-latte, tokyo-night,
-# nord, gruvbox-dark, dracula, rose-pine, one-dark.
+# Apparence.
+# Thèmes complets (couleurs + ligne de commande) : aether, nebula, minimal,
+# arch-classic, hyprdots, nordic, neon-city, vampire-box, paper, phosphor.
+# Palettes simples : catppuccin-mocha, catppuccin-latte, tokyo-night, nord,
+# gruvbox-dark, dracula, rose-pine, one-dark.
+# Le plus simple pour changer : `aethemes config` dans un terminal Aether,
+# ou le Studio de thème (palette de commandes → « Studio »).
 # Thèmes perso : déposez un fichier .toml dans themes/custom/.
-theme = "catppuccin-mocha"
+theme = "aether"
 
 # Couleur d'accent ("" = celle du thème). Format #rrggbb.
 accent = ""

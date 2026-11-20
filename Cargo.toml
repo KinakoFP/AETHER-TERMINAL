@@ -4,6 +4,8 @@ members = [
     "crates/aether-config",
     "crates/aether-pty",
     "crates/aether-shells",
+    "crates/aether-prompt",
+    "crates/aether-cli",
     "app/src-tauri",
 ]
 
@@ -12,7 +14,7 @@ version = "0.1.0"
 edition = "2021"
 license = "MIT"
 authors = ["Aether Terminal contributors"]
-rust-version = "1.80"
+rust-version = "1.82"
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }

@@ -6,6 +6,7 @@
 //! - `aether-shells` : détection des shells et profils.
 
 mod autostart;
+mod session_env;
 mod logger;
 mod watcher;
 
@@ -29,7 +30,11 @@ pub struct Snapshot {
 pub struct AppState {
     pub paths: ConfigPaths,
     pub pty: SessionManager,
-    detected: Vec<Profile>,
+    detected: RwLock<Vec<Profile>>,
+    /// Vrai une fois les distributions WSL détectées (en arrière-plan).
+    wsl_ready: (std::sync::Mutex<bool>, std::sync::Condvar),
+    /// Instant du lancement, pour mesurer le démarrage dans le journal.
+    started: std::time::Instant,
     windows_build: Option<u32>,
     current: RwLock<Snapshot>,
     errors: RwLock<Vec<ConfigError>>,
@@ -77,7 +82,7 @@ struct StatePayload {
 impl AppState {
     fn snapshot_for(&self, config: aether_config::Config) -> Snapshot {
         let profiles =
-            aether_shells::resolve(self.detected.clone(), &config.profiles.profile, config.profiles.auto_detect);
+            aether_shells::resolve(self.detected.read().unwrap().clone(), &config.profiles.profile, config.profiles.auto_detect);
         let default_profile =
             aether_shells::pick_default(&profiles, &config.main.general.default_profile).map(|p| p.id.clone());
         Snapshot { config, profiles, default_profile }
@@ -153,7 +158,13 @@ fn apply_autostart(app: &AppHandle) {
 
 fn apply_window_effect(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else { return };
-    let effect = app.state::<AppState>().current.read().unwrap().config.appearance.window.effect;
+    let effect = {
+        let state = app.state::<AppState>();
+        let snap = state.current.read().unwrap();
+        let cfg = &snap.config;
+        // Le thème peut imposer son effet ([window] effect = …).
+        cfg.themes.get(&cfg.appearance.theme).and_then(|t| t.window.effect).unwrap_or(cfg.appearance.window.effect)
+    };
     let effects = match effect {
         WindowEffect::None => None,
         WindowEffect::Mica => Some(EffectsBuilder::new().effect(Effect::Mica).build()),
@@ -173,6 +184,7 @@ fn apply_window_effect(app: &AppHandle) {
 /// sessions de l'ancienne page n'ont plus d'affichage : on les termine.
 #[tauri::command]
 fn get_state(state: State<'_, AppState>) -> StatePayload {
+    log::info!("interface prête ({} ms depuis le lancement)", state.started.elapsed().as_millis());
     if state.pty.count() > 0 {
         log::info!("interface rechargée : arrêt de {} session(s) orpheline(s)", state.pty.count());
         state.pty.kill_all();
@@ -227,6 +239,16 @@ fn spawn_session(
     cwd: Option<String>,
     on_output: Channel<Response>,
 ) -> Result<SpawnResult, String> {
+    // Un profil WSL demandé avant la fin de la détection : on l'attend un peu.
+    let wanted_wsl = profile_id
+        .clone()
+        .or_else(|| Some(state.current.read().unwrap().config.main.general.default_profile.clone()))
+        .is_some_and(|id| id.starts_with("wsl-"));
+    if wanted_wsl {
+        let (lock, cvar) = &state.wsl_ready;
+        let guard = lock.lock().unwrap();
+        let _ = cvar.wait_timeout_while(guard, std::time::Duration::from_secs(10), |ready| !*ready);
+    }
     let profile = {
         let snap = state.current.read().unwrap();
         let wanted = profile_id.or_else(|| snap.default_profile.clone());
@@ -236,14 +258,18 @@ fn spawn_session(
             None => return Err("Aucun shell détecté et aucun profil défini dans profiles.toml.".into()),
         }
     };
+    let integration = state.current.read().unwrap().config.main.shell.integration;
+    let tools = session_env::tools_dir();
+    let prepared = session_env::prepare(&profile, integration, &state.paths.root, tools.as_deref(), std::env::var_os("PATH"));
     let spec = SpawnSpec {
         program: profile.command.clone(),
-        args: profile.args.clone(),
+        args: prepared.args,
         cwd: resolve_cwd(cwd, &profile),
-        env: profile.env.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
+        env: prepared.env,
         cols,
         rows,
     };
+    let integrated = prepared.integrated;
     let exit_app = app.clone();
     let (id, pid) = state
         .pty
@@ -257,7 +283,12 @@ fn spawn_session(
             }),
         )
         .map_err(|e| e.to_string())?;
-    log::info!("session {id} : profil « {} » (pid {:?})", profile.id, pid);
+    log::info!(
+        "session {id} : profil « {} » (pid {:?}, intégration : {integrated}, {} ms depuis le lancement)",
+        profile.id,
+        pid,
+        state.started.elapsed().as_millis()
+    );
     Ok(SpawnResult { id, pid, profile })
 }
 
@@ -298,6 +329,57 @@ fn set_theme(app: AppHandle, state: State<'_, AppState>, theme: String) -> Resul
     Ok(backup.map(|p| p.display().to_string()))
 }
 
+/// Aperçu exact du prompt d'un thème (brouillon du Studio), en séquences ANSI.
+#[tauri::command]
+fn preview_prompt(theme: aether_config::Theme, columns: Option<usize>, failed: Option<bool>) -> String {
+    let mut theme = theme;
+    theme.fill_defaults();
+    let mut ctx = aether_prompt::Context::sample();
+    ctx.columns = columns;
+    ctx.status = if failed.unwrap_or(false) { 127 } else { 0 };
+    let full = aether_prompt::render(&theme, &ctx, aether_prompt::Shell::Plain);
+    let short = aether_prompt::transient(&theme, 0, aether_prompt::Shell::Plain);
+    format!("{short}\u{0}{full}")
+}
+
+/// Enregistre un thème du Studio dans themes/custom/<id>.toml (sauvegarde de
+/// l'ancien fichier s'il existe) et l'applique si demandé.
+#[tauri::command]
+fn save_theme(app: AppHandle, state: State<'_, AppState>, theme: aether_config::Theme, apply: bool) -> Result<String, String> {
+    let mut theme = theme;
+    if !aether_config::validate::valid_profile_id(&theme.id) {
+        return Err("Identifiant invalide : minuscules, chiffres, - ou _.".into());
+    }
+    if theme.name.trim().is_empty() {
+        return Err("Donnez un nom au thème.".into());
+    }
+    theme.builtin = false;
+    theme.fill_defaults();
+    let mut errors = Vec::new();
+    let mut probe = state.current.read().unwrap().config.clone();
+    probe.themes.insert(theme.id.clone(), theme.clone());
+    probe.appearance.theme = theme.id.clone();
+    aether_config::validate::check(&probe, &mut errors);
+    if let Some(e) = errors.first() {
+        return Err(e.message.clone());
+    }
+    let dir = state.paths.themes_dir.join("custom");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join(format!("{}.toml", theme.id));
+    if path.exists() {
+        edit::backup(&state.paths, &path).map_err(|e| e.to_string())?;
+    }
+    let text = theme.to_toml()?;
+    let tmp = path.with_extension("toml.tmp");
+    std::fs::write(&tmp, text).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
+    if apply {
+        edit::set_top_level_string(&state.paths, "appearance.toml", "theme", &theme.id).map_err(|e| e.to_string())?;
+    }
+    reload_and_notify(&app);
+    Ok(path.display().to_string())
+}
+
 #[tauri::command]
 fn open_config_dir(state: State<'_, AppState>) -> Result<(), String> {
     let dir = &state.paths.root;
@@ -313,7 +395,32 @@ fn open_config_dir(state: State<'_, AppState>) -> Result<(), String> {
 
 // ---------------------------------------------------------------- démarrage
 
+/// Détecte les distributions WSL sans bloquer l'ouverture de la fenêtre,
+/// puis met à jour la liste des profils.
+fn detect_wsl_in_background(app: AppHandle) {
+    std::thread::Builder::new()
+        .name("aether-wsl-detect".into())
+        .spawn(move || {
+            let start = std::time::Instant::now();
+            let found = aether_shells::detect_wsl();
+            log::info!("distributions WSL : {:?} ({} ms)", found.iter().map(|p| &p.id).collect::<Vec<_>>(), start.elapsed().as_millis());
+            let state = app.state::<AppState>();
+            if !found.is_empty() {
+                state.detected.write().unwrap().extend(found);
+                let config = state.current.read().unwrap().config.clone();
+                let snap = state.snapshot_for(config);
+                *state.current.write().unwrap() = snap;
+                let _ = app.emit("profiles-changed", state.payload());
+            }
+            let (lock, cvar) = &state.wsl_ready;
+            *lock.lock().unwrap() = true;
+            cvar.notify_all();
+        })
+        .ok();
+}
+
 pub fn run() {
+    let started = std::time::Instant::now();
     let paths = ConfigPaths::discover();
     if let Err(e) = paths.bootstrap() {
         eprintln!("Impossible de préparer {} : {e}", paths.root.display());
@@ -322,7 +429,11 @@ pub fn run() {
     log::info!("Aether {} — configuration : {}", env!("CARGO_PKG_VERSION"), paths.root.display());
 
     let detected = aether_shells::detect();
-    log::info!("shells détectés : {:?}", detected.iter().map(|p| &p.id).collect::<Vec<_>>());
+    log::info!(
+        "shells détectés : {:?} ({} ms depuis le lancement)",
+        detected.iter().map(|p| &p.id).collect::<Vec<_>>(),
+        started.elapsed().as_millis()
+    );
 
     let (config, errors) = match aether_config::load(&paths) {
         Ok(c) => (c, Vec::new()),
@@ -336,7 +447,9 @@ pub fn run() {
     let state = AppState {
         paths,
         pty: SessionManager::new(),
-        detected,
+        detected: RwLock::new(detected),
+        wsl_ready: (std::sync::Mutex::new(false), std::sync::Condvar::new()),
+        started,
         windows_build: aether_shells::windows_build(),
         current: RwLock::new(Snapshot { config: aether_config::builtin(), profiles: vec![], default_profile: None }),
         errors: RwLock::new(errors),
@@ -344,11 +457,14 @@ pub fn run() {
     };
     *state.fingerprint.lock().unwrap() = fingerprint(&state.paths);
     *state.current.write().unwrap() = state.snapshot_for(config);
+    log::info!("configuration chargée ({} ms)", started.elapsed().as_millis());
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(state)
-        .setup(|app| {
+        .setup(move |app| {
+            log::info!("fenêtre en préparation ({} ms)", started.elapsed().as_millis());
+            detect_wsl_in_background(app.handle().clone());
             apply_window_effect(app.handle());
             apply_autostart(app.handle());
             watcher::start(app.handle().clone());
@@ -363,6 +479,8 @@ pub fn run() {
             resize_session,
             kill_session,
             set_theme,
+            preview_prompt,
+            save_theme,
             open_config_dir,
         ])
         .build(tauri::generate_context!())

@@ -1,2 +1,14 @@
-# Plugins — NON IMPLÉMENTÉ (Phase 4).
-# Ce fichier est réservé ; son contenu est ignoré par la version actuelle.
+# Plugins d'Aether.
+#
+# Les plugins sont des commandes fournies avec Aether, utilisables dans
+# n'importe quel shell d'un terminal Aether ; ils prennent les couleurs du
+# thème actif :
+#   aefetch    informations système (façon neofetch)
+#   aecolors   les 16 couleurs du thème
+#   aeclock    grande horloge (q pour quitter)
+#   aesys      moniteur CPU, mémoire, disques (q pour quitter)
+#   aethemes   choisir un thème (aethemes config)
+
+[startup]
+# Afficher aefetch à l'ouverture de chaque shell intégré (PowerShell).
+fetch = false

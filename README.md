@@ -13,7 +13,7 @@ ConPTY + xterm.js (rendu WebGL).
 | Outil | Version | Installation |
 |---|---|---|
 | Windows | 10 1809+ (ConPTY) — 11 recommandé (Mica) | |
-| Rust | 1.80+ | `winget install Rustlang.Rustup` |
+| Rust | 1.82+ | `winget install Rustlang.Rustup` |
 | Outils de build C++ MSVC | | `winget install Microsoft.VisualStudio.2022.BuildTools` puis cocher « Développement Desktop en C++ » |
 | Node.js | 20+ | `winget install OpenJS.NodeJS.LTS` |
 | WebView2 | | déjà présent sur Windows 11 ; installé automatiquement par l'installateur sur Windows 10 |
@@ -33,6 +33,14 @@ cd aether-terminal
 cargo build --release
 .\target\release\aether-terminal.exe
 ```
+
+`cargo build --release` compile aussi les commandes (`aether-prompt`,
+`aethemes`, `aefetch`, `aecolors`, `aeclock`, `aesys`) dans le même dossier
+`target\release` : Aether les met dans le PATH de chaque onglet. Gardez-les
+à côté de `aether-terminal.exe` si vous déplacez l'exécutable.
+
+Ensuite, dans un onglet : `aethemes config` pour choisir un thème,
+`Ctrl+Shift+E` pour le Studio, `aefetch` pour la fiche système.
 
 **Lancement avec Windows** : dans `%APPDATA%\aether\main.toml`, mettre
 `launch_at_startup = true` (section `[general]`). Aether écrit alors une valeur
@@ -93,12 +101,17 @@ Windows et Linux et publie l'exécutable et les installateurs en artefacts.
 | ✅ | Panneaux divisibles | horizontal/vertical, redimensionnement à la souris, échange, navigation |
 | ✅ | Raccourcis configurables | validation, détection des doublons, AZERTY géré |
 | ✅ | Palette de commandes | recherche floue : commandes, profils, thèmes |
-| ✅ | Thèmes | Catppuccin Mocha/Latte, Tokyo Night, Nord, Gruvbox, Dracula, Rosé Pine, One Dark, + perso |
+| ✅ | Thèmes | 10 thèmes complets (palette + ligne de commande) + 8 palettes, + perso — [docs/themes.md](docs/themes.md) |
+| ✅ | `aethemes config` | sélecteur plein écran dans le shell : aperçu, ↑ ↓, confirmation `[O/n]` |
+| ✅ | Studio de thème | `Ctrl+Shift+E` : fond, opacité, effet, syntaxe, ligne de commande, curseur, 16 couleurs, interface ; aperçu exact ; enregistrement dans `themes/custom/` |
+| ✅ | Ligne de commande | 9 formes (deux lignes, powerline, pastilles, minimal, crochets, fil d'Ariane, cadre, badge, classique), symbole, segments, couleurs |
+| ✅ | Coloration de la saisie | commande, argument (ou « même couleur que la commande »), option, chaîne, commande inconnue… — PowerShell, zsh, fish |
+| ✅ | Prompt transitoire | PowerShell, zsh |
 | ✅ | Profils | détectés + personnalisés (commande, args, dossier, env, thème, police) |
 | ✅ | Recherche dans la sortie | casse, regex, précédent/suivant |
 | ✅ | Copier-coller | presse-papiers Windows, clic droit, copie à la sélection (option) |
 | ✅ | Barre d'état | profil, dossier, code de sortie, taille, pid, thème, erreurs de config |
-| 🟡 | Dossier courant / code de sortie | nécessite l'[intégration shell](docs/shell-integration.md) (scripts fournis) |
+| ✅ | Dossier courant / code de sortie | automatique dans PowerShell ; une ligne pour zsh, bash, fish — [intégration](docs/shell-integration.md) |
 | 🟡 | Réorganisation | onglets au clavier, panneaux par échange ; pas encore de glisser-déposer |
 | ⬜ | Barre latérale | (explorateur, sessions, favoris, historique) |
 
@@ -111,23 +124,23 @@ Windows et Linux et publie l'exécutable et les installateurs en artefacts.
 | ✅ | Sauvegardes | avant toute modification par Aether (`backups/`) |
 | ⬜ | Import/export de configurations et dotfiles | |
 | ⬜ | Rice Manager (presets complets) | |
-| ⬜ | Mode clair automatique selon Windows | un thème clair existe (Catppuccin Latte) |
+| ⬜ | Mode clair automatique selon Windows | deux thèmes clairs existent (Paper, Catppuccin Latte) |
 
 ### Phase 4 — Écosystème
 | | Fonctionnalité | Notes |
 |---|---|---|
 | ✅ | WSL | chaque distribution installée devient un profil (Ubuntu, Debian, Arch…) |
 | ✅ | Git Bash | détecté |
-| 🟡 | Bash, Zsh, Fish | via WSL/Git Bash ou profil perso ; scripts d'intégration fournis |
+| ✅ | Bash, Zsh, Fish | via WSL/Git Bash ou profil perso ; `aether-prompt init <shell>` |
 | 🟡 | SSH | via un profil `ssh.exe` ; pas de gestionnaire SSH dédié |
-| ⬜ | Plugins | `plugins.toml` est réservé et ignoré |
-| ⬜ | Git dans la barre d'état, monitoring CPU/RAM | |
+| 🟡 | Plugins | fournis : `aefetch`, `aecolors`, `aeclock`, `aesys` ([docs/plugins.md](docs/plugins.md)) ; plugins tiers avec permissions : non commencé |
+| 🟡 | Git, monitoring | branche git dans le prompt ; `aesys` en commande ; pas encore dans la barre d'état |
 
 ### Phase 5 — Qualité
 | | Fonctionnalité | Notes |
 |---|---|---|
-| 🟡 | Tests | 32 tests Rust + 18 tests TypeScript ; pas encore de tests de bout en bout automatisés |
-| 🟡 | Installateur | NSIS et MSI générés par `tauri build` ; menu contextuel « Ouvrir dans Aether » non fait |
+| 🟡 | Tests | 59 tests Rust + 22 tests TypeScript ; pas encore de tests de bout en bout automatisés |
+| 🟡 | Installateur | NSIS et MSI générés par `tauri build`, mais sans les commandes (`aethemes`, `aefetch`…) ; menu contextuel « Ouvrir dans Aether » non fait |
 | ⬜ | Sessions persistantes (restauration après redémarrage) | |
 | ⬜ | Accessibilité poussée (lecteur d'écran) | navigation clavier complète, focus visibles |
 
@@ -136,14 +149,17 @@ Windows et Linux et publie l'exécutable et les installateurs en artefacts.
 ```text
 Aether-Terminal/
 ├── config/                  configuration par défaut (copiée au 1er lancement)
-├── themes/                  thèmes intégrés (+ custom/)
+├── themes/                  thèmes intégrés (aether/ = les 10 thèmes complets, + custom/)
 ├── crates/
 │   ├── aether-config/       schéma TOML, validation, thèmes, édition sûre
 │   ├── aether-pty/          sessions ConPTY / PTY
-│   └── aether-shells/       détection des shells, profils
+│   ├── aether-shells/       détection des shells, profils
+│   ├── aether-prompt/       moteur de ligne de commande + scripts d'init des shells
+│   └── aether-cli/          commandes : aether-prompt, aethemes, aefetch, aecolors, aeclock, aesys
 ├── app/
 │   ├── src-tauri/           application Tauri (commandes IPC, surveillance)
-│   ├── ui/                  interface TypeScript (xterm.js)
+│   ├── ui/                  interface TypeScript (xterm.js, Studio de thème)
+│   ├── dist/                interface compilée, embarquée dans l'exécutable
 │   └── shared/actions.json  liste des actions (partagée Rust ↔ interface)
 ├── scripts/shell-integration/   PowerShell, Bash/Zsh, Fish
 ├── assets/                  logo
@@ -157,10 +173,15 @@ Aether-Terminal/
   le rend au shell.
 - Les shells détectés le sont au démarrage ; installer un shell nécessite de
   relancer Aether.
-- Ce code a été compilé et testé sous Linux (tests + application lancée et
-  utilisée dans un affichage virtuel). La partie propre à Windows (ConPTY,
-  détection PowerShell/CMD/WSL, Mica) n'a pas encore été compilée sur une
-  machine Windows : le premier `npx tauri dev` ou la CI Windows le
-  confirmeront.
+- Testé sous Linux dans un affichage virtuel : thèmes, Studio,
+  `aethemes config`, plugins, intégration zsh/bash/fish. **L'intégration
+  PowerShell n'a pas pu être exécutée ici** (pas de PowerShell disponible) :
+  c'est le premier point à vérifier sous Windows. Si le prompt ne s'affiche
+  pas, `integration = false` dans `[shell]` (main.toml) revient au prompt
+  normal, et le message d'erreur de PowerShell m'aidera à corriger.
+- PowerShell ne sait pas colorer une commande inconnue pendant la frappe
+  (PSReadLine ne vérifie pas les commandes) : seules les erreurs de syntaxe
+  prennent la couleur `unknown`. Zsh (avec zsh-syntax-highlighting) et fish le
+  font.
 
 Licence : MIT.

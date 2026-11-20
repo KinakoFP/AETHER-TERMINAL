@@ -19,7 +19,7 @@ Aether/
 │   ├── animations.toml    animations de l'interface
 │   ├── keybindings.toml   raccourcis
 │   ├── profiles.toml      profils de shell
-│   └── plugins.toml       réservé (plugins non implémentés)
+│   └── plugins.toml       plugins lancés au démarrage
 ├── themes/custom/         vos thèmes (.toml)
 ├── backups/               sauvegardes automatiques avant modification
 └── logs/aether.log        journal (sans saisie ni sortie de terminal)
@@ -52,6 +52,7 @@ aux nouveaux panneaux).
 | `general.launch_at_startup` | lancer Aether à l'ouverture de session Windows (clé `HKCU\...\Run`) | false |
 | `topbar.enabled` / `topbar.show_profile` | afficher la barre / le profil actif | true |
 | `statusbar.enabled` | afficher la barre d'état | true |
+| `shell.integration` | charger le moteur de prompt dans PowerShell | true |
 | `statusbar.items` | parmi `profile`, `cwd`, `exit`, `size`, `pid` | 4 premiers |
 
 ## appearance.toml
@@ -74,6 +75,8 @@ Mica nécessite Windows 11 ; Acrylic/Blur fonctionnent aussi sous Windows 10.
 Sur un système qui ne les gère pas, seul le fond semi-transparent s'applique.
 
 ## Thèmes
+
+Tout le détail : [themes.md](themes.md).
 
 Intégrés : `catppuccin-mocha`, `catppuccin-latte` (clair), `tokyo-night`,
 `nord`, `gruvbox-dark`, `dracula`, `rose-pine`, `one-dark`.
@@ -108,6 +111,7 @@ Ids des profils détectés : `pwsh`, `windows-powershell`, `cmd`, `git-bash`,
 
 - Même `id` qu'un profil détecté : vos champs remplacent les siens.
 - `hidden = true` : masque le profil.
+- `integration = false` : pas de moteur de prompt pour ce profil.
 - SSH : `command = "ssh.exe"`, `args = ["utilisateur@hôte"]` (OpenSSH de
   Windows). Les mots de passe ne sont jamais stockés par Aether : utilisez
   des clés et `ssh-agent`.

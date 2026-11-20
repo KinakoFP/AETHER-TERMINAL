@@ -46,12 +46,13 @@ export function xtermTheme(t: Theme): ITheme {
   };
 }
 
-export function applyAppearance(config: Config): Theme {
-  const theme = config.themes[config.appearance.theme] ?? Object.values(config.themes)[0];
+export function applyAppearance(config: Config, override?: Theme): Theme {
+  const theme = override ?? config.themes[config.appearance.theme] ?? Object.values(config.themes)[0];
   const ui = theme.ui;
   const a = config.appearance;
   const accent = a.accent || ui.accent;
-  const w = a.window;
+  // Le thème peut imposer son opacité ([window] du thème).
+  const w = { ...a.window, opacity: theme.window?.opacity ?? a.window.opacity };
   const root = document.documentElement;
   const vars: Record<string, string> = {
     "--bg": rgba(ui.background, w.opacity),

@@ -3,12 +3,22 @@
 
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { ConfigError, SpawnResult, StatePayload } from "./types";
+import type { ConfigError, SpawnResult, StatePayload, Theme } from "./types";
 
 export const getState = () => invoke<StatePayload>("get_state");
 export const reloadConfig = () => invoke<void>("reload_config");
 export const setTheme = (theme: string) => invoke<string | null>("set_theme", { theme });
 export const openConfigDir = () => invoke<void>("open_config_dir");
+
+/** Thème sans le champ calculé `builtin` (refusé par le schéma Rust). */
+function forRust(theme: Theme): Omit<Theme, "builtin"> {
+  const { builtin: _ignored, ...rest } = theme;
+  return rest;
+}
+
+export const previewPrompt = (theme: Theme, columns: number, failed = false) =>
+  invoke<string>("preview_prompt", { theme: forRust(theme), columns, failed });
+export const saveTheme = (theme: Theme, apply: boolean) => invoke<string>("save_theme", { theme: forRust(theme), apply });
 
 export function spawnSession(
   profileId: string | null,
@@ -38,3 +48,5 @@ export const onConfigChanged = (cb: (p: StatePayload) => void): Promise<Unlisten
   listen<StatePayload>("config-changed", (e) => cb(e.payload));
 export const onConfigError = (cb: (errs: ConfigError[]) => void): Promise<UnlistenFn> =>
   listen<ConfigError[]>("config-error", (e) => cb(e.payload));
+export const onProfilesChanged = (cb: (p: StatePayload) => void): Promise<UnlistenFn> =>
+  listen<StatePayload>("profiles-changed", (e) => cb(e.payload));

@@ -1,0 +1,67 @@
+# Thème AETHER — Minimal
+# Toutes les sections sont modifiables ; [syntax], [prompt] et [window] sont facultatives.
+id = "minimal"
+name = "Minimal"
+variant = "dark"
+
+[ui]
+background = "#191724"
+surface = "#1f1d2e"
+surface_alt = "#26233a"
+border = "#403d52"
+text = "#e0def4"
+muted = "#6e6a86"
+accent = "#c4a7e7"
+danger = "#eb6f92"
+success = "#9ccfd8"
+warning = "#f6c177"
+
+[terminal]
+foreground = "#e0def4"
+background = "#191724"
+cursor = "#e0def4"
+cursor_text = "#191724"
+selection = "#403d52"
+black = "#26233a"
+red = "#eb6f92"
+green = "#31748f"
+yellow = "#f6c177"
+blue = "#9ccfd8"
+magenta = "#c4a7e7"
+cyan = "#ebbcba"
+white = "#e0def4"
+bright_black = "#6e6a86"
+bright_red = "#eb6f92"
+bright_green = "#31748f"
+bright_yellow = "#f6c177"
+bright_blue = "#9ccfd8"
+bright_magenta = "#c4a7e7"
+bright_cyan = "#ebbcba"
+bright_white = "#e0def4"
+
+# Couleurs de la ligne tapée. argument = "command" : même couleur que la commande.
+[syntax]
+command = "#9ccfd8"
+argument = "command"
+flag = "#f6c177"
+string = "#ebbcba"
+unknown = "#eb6f92"
+variable = "#c4a7e7"
+comment = "#6e6a86"
+
+# Forme : twoline, powerline, pills, minimal, brackets, breadcrumb, box, badge, classic.
+[prompt]
+style = "minimal"
+symbol = "❯"
+segments = ["path"]
+path_style = "name"
+transient = true
+
+[prompt.colors]
+path = "#c4a7e7"
+git = "#f6c177"
+symbol = "#eb6f92"
+
+[window]
+opacity = 0.94
+effect = "mica"

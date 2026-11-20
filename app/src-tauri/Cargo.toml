@@ -28,7 +28,11 @@ log.workspace = true
 aether-config = { path = "../../crates/aether-config" }
 aether-pty = { path = "../../crates/aether-pty" }
 aether-shells = { path = "../../crates/aether-shells" }
+aether-prompt = { path = "../../crates/aether-prompt" }
 notify = "8"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.52"
+
+[dev-dependencies]
+tempfile.workspace = true

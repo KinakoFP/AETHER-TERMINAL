@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 #[serde(default, deny_unknown_fields)]
 pub struct MainConfig {
     pub general: General,
+    pub shell: ShellIntegration,
     pub topbar: Topbar,
     pub statusbar: Statusbar,
 }
@@ -70,6 +71,35 @@ impl Default for Statusbar {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ShellIntegration {
+    /// Charge le moteur de prompt d'Aether dans PowerShell à l'ouverture.
+    pub integration: bool,
+}
+
+impl Default for ShellIntegration {
+    fn default() -> Self {
+        Self { integration: true }
+    }
+}
+
+// ------------------------------------------------------------- plugins.toml
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct PluginsFile {
+    pub startup: StartupPlugins,
+}
+
+/// Plugins intégrés lancés à l'ouverture d'un shell intégré. Seuls des
+/// plugins fournis avec Aether peuvent figurer ici : aucune commande libre.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct StartupPlugins {
+    pub fetch: bool,
+}
+
 // ---------------------------------------------------------- appearance.toml
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -85,7 +115,7 @@ pub struct Appearance {
 impl Default for Appearance {
     fn default() -> Self {
         Self {
-            theme: "catppuccin-mocha".into(),
+            theme: "aether".into(),
             accent: String::new(),
             font: Font::default(),
             cursor: Cursor::default(),
@@ -219,6 +249,8 @@ pub struct ProfileDef {
     pub env: BTreeMap<String, String>,
     pub theme: Option<String>,
     pub font_size: Option<f32>,
+    /// Intégration du moteur de prompt pour ce profil (défaut : `[shell]` de main.toml).
+    pub integration: Option<bool>,
     /// Masque un profil (utile pour cacher un profil détecté).
     pub hidden: bool,
 }
@@ -240,6 +272,15 @@ pub struct Theme {
     pub variant: Variant,
     pub ui: UiColors,
     pub terminal: TerminalColors,
+    /// Coloration de la ligne tapée (facultatif, déduit de la palette).
+    #[serde(default)]
+    pub syntax: crate::theme_ext::SyntaxColors,
+    /// Dessin de la ligne de commande (facultatif).
+    #[serde(default)]
+    pub prompt: crate::theme_ext::PromptDef,
+    /// Surcharges de fenêtre (facultatif).
+    #[serde(default)]
+    pub window: crate::theme_ext::WindowOverride,
     /// Renseigné au chargement : `true` si le thème vient du binaire.
     #[serde(default, skip_deserializing)]
     pub builtin: bool,
@@ -337,5 +378,6 @@ pub struct Config {
     pub animations: Animations,
     pub keybindings: Vec<Binding>,
     pub profiles: ProfilesFile,
+    pub plugins: PluginsFile,
     pub themes: BTreeMap<String, Theme>,
 }

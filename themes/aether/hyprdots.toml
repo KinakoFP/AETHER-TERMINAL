@@ -1,0 +1,68 @@
+# Thème AETHER — Hyprdots
+# Toutes les sections sont modifiables ; [syntax], [prompt] et [window] sont facultatives.
+id = "hyprdots"
+name = "Hyprdots"
+variant = "dark"
+
+[ui]
+background = "#24273a"
+surface = "#1e2030"
+surface_alt = "#363a4f"
+border = "#494d64"
+text = "#cad3f5"
+muted = "#6e738d"
+accent = "#c6a0f6"
+danger = "#ed8796"
+success = "#a6da95"
+warning = "#eed49f"
+
+[terminal]
+foreground = "#cad3f5"
+background = "#24273a"
+cursor = "#f4dbd6"
+cursor_text = "#24273a"
+selection = "#5b6078"
+black = "#494d64"
+red = "#ed8796"
+green = "#a6da95"
+yellow = "#eed49f"
+blue = "#8aadf4"
+magenta = "#f5bde6"
+cyan = "#8bd5ca"
+white = "#b8c0e0"
+bright_black = "#5b6078"
+bright_red = "#ed8796"
+bright_green = "#a6da95"
+bright_yellow = "#eed49f"
+bright_blue = "#8aadf4"
+bright_magenta = "#f5bde6"
+bright_cyan = "#8bd5ca"
+bright_white = "#a5adcb"
+
+# Couleurs de la ligne tapée. argument = "command" : même couleur que la commande.
+[syntax]
+command = "#8bd5ca"
+argument = "#eed49f"
+flag = "#f5a97f"
+string = "#a6da95"
+unknown = "#ed8796"
+variable = "#f5bde6"
+comment = "#6e738d"
+
+# Forme : twoline, powerline, pills, minimal, brackets, breadcrumb, box, badge, classic.
+[prompt]
+style = "pills"
+symbol = "❯"
+segments = ["host", "path", "git"]
+transient = true
+
+[prompt.colors]
+host = "#c6a0f6"
+path = "#363a4f"
+git = "#a6da95"
+symbol = "#c6a0f6"
+segment_text = "#24273a"
+
+[window]
+opacity = 0.86
+effect = "acrylic"

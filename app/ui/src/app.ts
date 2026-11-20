@@ -9,6 +9,7 @@ import { clampRatio, cycle, leaf, moveItem, removePane, splitPane, swapPanes, ty
 import { Palette, type PaletteItem } from "./palette";
 import { TerminalPane, type PaneHost } from "./pane";
 import { SearchBar } from "./search";
+import { Studio } from "./studio";
 import { applyAppearance } from "./theme";
 import type { Config, ConfigError, StatePayload, Theme } from "./types";
 import { confirmDialog, h, infoDialog, popupMenu, toast } from "./ui";
@@ -31,6 +32,7 @@ export class App implements PaneHost {
   private activeTab = -1;
   private palette = new Palette();
   private searchBar = new SearchBar();
+  private studio = new Studio(this);
   private pendingExits = new Map<number, number | null>();
   private errors: ConfigError[] = [];
   private win = getCurrentWindow();
@@ -58,6 +60,11 @@ export class App implements PaneHost {
       this.errors = p.errors;
       this.applyState();
       toast("Configuration rechargée", "success", 1800);
+    });
+    // Distributions WSL détectées après l'ouverture : mise à jour silencieuse.
+    await ipc.onProfilesChanged((p) => {
+      this.state = { ...p, errors: this.errors };
+      this.renderTabs();
     });
     await ipc.onConfigError((errs) => {
       this.errors = errs;
@@ -160,7 +167,7 @@ export class App implements PaneHost {
   }
 
   handleKey(e: KeyboardEvent): boolean {
-    if (this.palette.open) return false;
+    if (this.palette.open || this.studio.open) return false;
     const action = this.keys.match(e);
     if (!action) return false;
     // Ctrl+Shift+C sans sélection : laisser passer au shell.
@@ -220,6 +227,7 @@ export class App implements PaneHost {
     },
     "profile.menu": () => this.showPalette("profile"),
     "theme.menu": () => this.showPalette("theme"),
+    "studio.open": () => this.studio.show(),
     "config.errors": () => this.showErrors(),
   };
 
@@ -500,7 +508,7 @@ export class App implements PaneHost {
     if (this.errors.length) {
       right.push(seg("bad", `⚠ ${this.errors.length} erreur${this.errors.length > 1 ? "s" : ""} de config`, "Afficher", () => this.showErrors()));
     }
-    right.push(seg("muted link", this.theme.name, "Changer de thème", () => this.run("theme.menu")));
+    right.push(seg("muted link", this.theme.name, "Studio de thème", () => this.run("studio.open")));
     const paletteKey = this.keys.chordFor("palette.toggle");
     if (paletteKey) right.push(seg("muted link", prettyChord(paletteKey), "Palette de commandes", () => this.run("palette.toggle")));
     this.statusbar.replaceChildren(h("div", { class: "status-left" }, ...left), h("div", { class: "status-right" }, ...right));

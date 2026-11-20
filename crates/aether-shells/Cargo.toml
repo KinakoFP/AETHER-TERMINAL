@@ -13,3 +13,6 @@ dirs = "6"
 
 [dev-dependencies]
 tempfile.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.52"

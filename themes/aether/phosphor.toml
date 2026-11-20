@@ -1,0 +1,69 @@
+# Thème AETHER — Phosphor
+# Toutes les sections sont modifiables ; [syntax], [prompt] et [window] sont facultatives.
+id = "phosphor"
+name = "Phosphor"
+variant = "dark"
+
+[ui]
+background = "#050a06"
+surface = "#081009"
+surface_alt = "#0f1f12"
+border = "#1a3a22"
+text = "#33ff66"
+muted = "#1fa846"
+accent = "#33ff66"
+danger = "#d4ffe0"
+success = "#33ff66"
+warning = "#8dffad"
+
+[terminal]
+foreground = "#33ff66"
+background = "#050a06"
+cursor = "#33ff66"
+cursor_text = "#050a06"
+selection = "#0f4a1f"
+black = "#0f4a1f"
+red = "#157a32"
+green = "#1fa846"
+yellow = "#2bd35a"
+blue = "#33ff66"
+magenta = "#5cff85"
+cyan = "#8dffad"
+white = "#d4ffe0"
+bright_black = "#1a3a22"
+bright_red = "#1fa846"
+bright_green = "#2bd35a"
+bright_yellow = "#5cff85"
+bright_blue = "#8dffad"
+bright_magenta = "#a8ffc0"
+bright_cyan = "#c4ffd4"
+bright_white = "#ffffff"
+
+# Couleurs de la ligne tapée. argument = "command" : même couleur que la commande.
+[syntax]
+command = "#33ff66"
+argument = "command"
+flag = "#8dffad"
+string = "#8dffad"
+unknown = "#d4ffe0"
+variable = "#5cff85"
+comment = "#1fa846"
+
+# Forme : twoline, powerline, pills, minimal, brackets, breadcrumb, box, badge, classic.
+[prompt]
+style = "classic"
+symbol = "λ"
+segments = ["user", "path"]
+path_style = "full"
+transient = true
+
+[prompt.colors]
+user = "#1fa846"
+path = "#33ff66"
+symbol = "#8dffad"
+symbol_error = "#d4ffe0"
+connector = "#1fa846"
+
+[window]
+opacity = 0.96
+effect = "none"

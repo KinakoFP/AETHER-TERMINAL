@@ -41,6 +41,7 @@ sans sélection est laissé au shell.
 | `font.increase` / `font.decrease` / `font.reset` | Ctrl+= / Ctrl+- / Ctrl+0 | Zoom du panneau |
 | `terminal.clear` | Ctrl+Shift+K | Effacer le défilement |
 | `config.open` | Ctrl+, | Ouvrir le dossier de configuration |
+| `studio.open` | Ctrl+Shift+E | Studio de thème |
 | `config.reload` | Ctrl+Shift+R | Recharger la configuration |
 | `window.toggle-fullscreen` | F11 | Plein écran |
 | `profile.menu` | — | Choisir un profil pour un nouvel onglet |

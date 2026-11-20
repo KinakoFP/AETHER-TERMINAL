@@ -25,5 +25,6 @@
 "ctrl+0" = "font.reset"
 "ctrl+shift+k" = "terminal.clear"
 "ctrl+," = "config.open"
+"ctrl+shift+e" = "studio.open"
 "ctrl+shift+r" = "config.reload"
 "f11" = "window.toggle-fullscreen"

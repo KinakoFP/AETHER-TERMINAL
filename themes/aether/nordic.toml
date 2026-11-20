@@ -1,0 +1,67 @@
+# Thème AETHER — Nordic
+# Toutes les sections sont modifiables ; [syntax], [prompt] et [window] sont facultatives.
+id = "nordic"
+name = "Nordic"
+variant = "dark"
+
+[ui]
+background = "#2e3440"
+surface = "#272c36"
+surface_alt = "#3b4252"
+border = "#434c5e"
+text = "#d8dee9"
+muted = "#616e88"
+accent = "#88c0d0"
+danger = "#bf616a"
+success = "#a3be8c"
+warning = "#ebcb8b"
+
+[terminal]
+foreground = "#d8dee9"
+background = "#2e3440"
+cursor = "#d8dee9"
+cursor_text = "#2e3440"
+selection = "#434c5e"
+black = "#3b4252"
+red = "#bf616a"
+green = "#a3be8c"
+yellow = "#ebcb8b"
+blue = "#81a1c1"
+magenta = "#b48ead"
+cyan = "#88c0d0"
+white = "#e5e9f0"
+bright_black = "#4c566a"
+bright_red = "#bf616a"
+bright_green = "#a3be8c"
+bright_yellow = "#ebcb8b"
+bright_blue = "#81a1c1"
+bright_magenta = "#b48ead"
+bright_cyan = "#8fbcbb"
+bright_white = "#eceff4"
+
+# Couleurs de la ligne tapée. argument = "command" : même couleur que la commande.
+[syntax]
+command = "#88c0d0"
+argument = "#ebcb8b"
+flag = "#b48ead"
+string = "#a3be8c"
+unknown = "#bf616a"
+variable = "#81a1c1"
+comment = "#616e88"
+
+# Forme : twoline, powerline, pills, minimal, brackets, breadcrumb, box, badge, classic.
+[prompt]
+style = "breadcrumb"
+symbol = "›"
+segments = ["path", "git"]
+transient = true
+
+[prompt.colors]
+path = "#88c0d0"
+git = "#ebcb8b"
+symbol = "#a3be8c"
+connector = "#616e88"
+
+[window]
+opacity = 0.92
+effect = "mica"

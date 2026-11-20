@@ -20,7 +20,27 @@
  crates/aether-pty        crates/aether-config          crates/aether-shells
  sessions ConPTY          TOML, schéma, validation,     détection PowerShell, CMD,
  (portable-pty)           thèmes, édition sûre          Git Bash, WSL ; profils
+
+ crates/aether-prompt     moteur de ligne de commande (9 formes), scripts d'init
+                          pwsh/zsh/bash/fish ; partagé par le Studio (aperçu exact)
+ crates/aether-cli        binaires lancés DANS les shells : aether-prompt, aethemes,
+                          aefetch, aecolors, aeclock, aesys
 ```
+
+## Thèmes, prompt et shells
+
+Le prompt et la coloration de la saisie sont dessinés par le **shell**, pas
+par le terminal : Aether ne voit que des caractères. D'où le binaire
+`aether-prompt`, appelé par le shell à chaque commande (comme Starship), qui
+lit le thème actif et renvoie le prompt en couleurs 24 bits. Conséquences :
+
+- un changement de thème (`aethemes`, Studio) s'applique au prompt suivant,
+  sans relancer le shell ;
+- les couleurs de saisie sont confiées au mécanisme natif de chaque shell
+  (PSReadLine, zsh-syntax-highlighting, variables `fish_color_*`), réappliquées
+  quand l'empreinte du thème change ;
+- le Studio appelle le même moteur (`preview_prompt`) : l'aperçu est le rendu
+  réel, pas une imitation.
 
 Chaque responsabilité demandée est séparée :
 

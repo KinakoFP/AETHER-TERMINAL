@@ -33,6 +33,11 @@ pub fn valid_profile_id(id: &str) -> bool {
         && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
 }
 
+/// Validation complète d'une configuration (utilisable hors chargement).
+pub fn check(c: &Config, errors: &mut Vec<ConfigError>) {
+    validate(c, errors)
+}
+
 pub(crate) fn validate(c: &Config, errors: &mut Vec<ConfigError>) {
     // main.toml
     range(errors, "main.toml", "general.scrollback", c.main.general.scrollback, 0, 1_000_000);
@@ -108,7 +113,18 @@ pub(crate) fn validate(c: &Config, errors: &mut Vec<ConfigError>) {
         if !valid_profile_id(&t.id) {
             errors.push(ConfigError::new("themes", format!("{label} : id invalide (minuscules, chiffres, - ou _)")));
         }
-        for (key, value) in t.colors() {
+        if let Some(sym) = &t.prompt.symbol {
+            let n = sym.chars().count();
+            if n == 0 || n > 4 {
+                errors.push(ConfigError::new("themes", format!("{label} : prompt.symbol doit faire 1 à 4 caractères")));
+            }
+        }
+        if let Some(o) = t.window.opacity {
+            if !(0.3..=1.0).contains(&o) {
+                errors.push(ConfigError::new("themes", format!("{label} : window.opacity = {o} : doit être entre 0.3 et 1")));
+            }
+        }
+        for (key, value) in t.colors().into_iter().chain(t.extended_colors()) {
             if !is_hex_color(value) {
                 errors.push(ConfigError::new(
                     "themes",

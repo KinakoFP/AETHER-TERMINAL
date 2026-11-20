@@ -30,6 +30,7 @@ export const ACTION_IDS = [
   "window.toggle-fullscreen",
   "profile.menu",
   "theme.menu",
+  "studio.open",
   "config.errors",
 ] as const;
 
