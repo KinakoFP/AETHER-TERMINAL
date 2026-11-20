@@ -22,6 +22,26 @@ Facultatif : PowerShell 7 (`winget install Microsoft.PowerShell`), Git pour
 Windows (Git Bash), WSL (`wsl --install`). Aether détecte ce qui est
 installé ; rien n'est supposé présent.
 
+## Installation rapide (cargo uniquement)
+
+Comme Yozora : pas besoin de Node ni de npm. L'interface est déjà compilée
+dans `app/dist` et embarquée dans l'exécutable.
+
+```powershell
+git clone <ce dépôt> aether-terminal
+cd aether-terminal
+cargo build --release
+.\target\release\aether-terminal.exe
+```
+
+**Lancement avec Windows** : dans `%APPDATA%\aether\main.toml`, mettre
+`launch_at_startup = true` (section `[general]`). Aether écrit alors une valeur
+dans `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` ; la remettre à
+`false` la retire. Appliqué au démarrage et à chaud.
+
+Node n'est nécessaire que pour **modifier l'interface** (`app/ui`) : après
+changement, `cd app && npm run build` régénère `app/dist` (à versionner).
+
 ## Lancer, tester, compiler
 
 ```powershell

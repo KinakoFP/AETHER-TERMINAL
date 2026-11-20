@@ -12,6 +12,9 @@ scrollback = 10000
 confirm_close = true
 # Copier automatiquement la sélection dans le presse-papiers.
 copy_on_select = false
+# Lancer Aether avec Windows (clé de registre HKCU\...\Run, sans droits admin).
+# Appliqué au démarrage et à chaque rechargement de la configuration.
+launch_at_startup = false
 
 [topbar]
 enabled = true

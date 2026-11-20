@@ -49,6 +49,7 @@ aux nouveaux panneaux).
 | `general.scrollback` | 0 – 1 000 000 lignes | 10000 |
 | `general.confirm_close` | demander avant de fermer un shell actif | true |
 | `general.copy_on_select` | copier la sélection automatiquement | false |
+| `general.launch_at_startup` | lancer Aether à l'ouverture de session Windows (clé `HKCU\...\Run`) | false |
 | `topbar.enabled` / `topbar.show_profile` | afficher la barre / le profil actif | true |
 | `statusbar.enabled` | afficher la barre d'état | true |
 | `statusbar.items` | parmi `profile`, `cwd`, `exit`, `size`, `pid` | 4 premiers |

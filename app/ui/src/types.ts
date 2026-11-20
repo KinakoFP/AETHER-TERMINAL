@@ -50,7 +50,7 @@ export type StatusItem = "profile" | "cwd" | "exit" | "size" | "pid";
 
 export interface Config {
   main: {
-    general: { default_profile: string; scrollback: number; confirm_close: boolean; copy_on_select: boolean };
+    general: { default_profile: string; scrollback: number; confirm_close: boolean; copy_on_select: boolean; launch_at_startup: boolean };
     topbar: { enabled: boolean; show_profile: boolean };
     statusbar: { enabled: boolean; items: StatusItem[] };
   };

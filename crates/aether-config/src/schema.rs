@@ -24,11 +24,13 @@ pub struct General {
     pub scrollback: u32,
     pub confirm_close: bool,
     pub copy_on_select: bool,
+    /// Lancer Aether à l'ouverture de session Windows.
+    pub launch_at_startup: bool,
 }
 
 impl Default for General {
     fn default() -> Self {
-        Self { default_profile: "auto".into(), scrollback: 10_000, confirm_close: true, copy_on_select: false }
+        Self { default_profile: "auto".into(), scrollback: 10_000, confirm_close: true, copy_on_select: false, launch_at_startup: false }
     }
 }
 

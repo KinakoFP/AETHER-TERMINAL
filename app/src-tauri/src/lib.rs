@@ -5,6 +5,7 @@
 //! - `aether-pty`    : sessions ConPTY / PTY ;
 //! - `aether-shells` : détection des shells et profils.
 
+mod autostart;
 mod logger;
 mod watcher;
 
@@ -133,11 +134,20 @@ pub fn reload_and_notify(app: &AppHandle) {
     match state.reload() {
         Ok(()) => {
             apply_window_effect(app);
+            apply_autostart(app);
             let _ = app.emit("config-changed", state.payload());
         }
         Err(errs) => {
             let _ = app.emit("config-error", errs);
         }
+    }
+}
+
+/// Aligne le lancement au démarrage de Windows sur `general.launch_at_startup`.
+fn apply_autostart(app: &AppHandle) {
+    let want = app.state::<AppState>().current.read().unwrap().config.main.general.launch_at_startup;
+    if let Err(e) = autostart::set(want) {
+        log::warn!("lancement au démarrage non appliqué : {e}");
     }
 }
 
@@ -340,6 +350,7 @@ pub fn run() {
         .manage(state)
         .setup(|app| {
             apply_window_effect(app.handle());
+            apply_autostart(app.handle());
             watcher::start(app.handle().clone());
             Ok(())
         })

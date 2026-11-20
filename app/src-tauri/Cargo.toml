@@ -13,6 +13,12 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
+[features]
+# Sert l'interface embarquée (app/dist) : requis pour que `cargo build --release`
+# produise un exécutable autonome, sans la CLI Tauri ni npm.
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-clipboard-manager = "2"
@@ -23,3 +29,6 @@ aether-config = { path = "../../crates/aether-config" }
 aether-pty = { path = "../../crates/aether-pty" }
 aether-shells = { path = "../../crates/aether-shells" }
 notify = "8"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.52"
