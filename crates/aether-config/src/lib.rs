@@ -1,0 +1,164 @@
+//! # aether-config
+//!
+//! Configuration d'Aether Terminal : fichiers TOML lisibles et modifiables à
+//! la main, validés avant application, avec des messages d'erreur qui
+//! nomment le fichier et la clé fautive.
+
+pub mod defaults;
+pub mod edit;
+pub mod keys;
+pub mod load;
+pub mod schema;
+pub mod validate;
+
+pub use load::{builtin, known_actions, load, ConfigPaths};
+pub use schema::*;
+
+/// Erreur de configuration rattachée à un fichier.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct ConfigError {
+    pub file: String,
+    pub message: String,
+}
+
+impl ConfigError {
+    pub fn new(file: impl Into<String>, message: impl Into<String>) -> Self {
+        Self { file: file.into(), message: message.into() }
+    }
+}
+
+impl std::fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} : {}", self.file, self.message)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    fn fresh() -> (tempfile::TempDir, ConfigPaths) {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = ConfigPaths::from_root(dir.path());
+        paths.bootstrap().unwrap();
+        (dir, paths)
+    }
+
+    #[test]
+    fn defaults_load_cleanly() {
+        let (_d, paths) = fresh();
+        let cfg = load(&paths).expect("la configuration par défaut doit être valide");
+        assert_eq!(cfg.appearance.theme, "catppuccin-mocha");
+        assert_eq!(cfg.themes.len(), 8);
+        assert!(cfg.keybindings.iter().any(|b| b.keys == "ctrl+shift+t" && b.action == "tab.new"));
+        assert!(cfg.keybindings.iter().any(|b| b.keys == "alt+d" && b.action == "pane.split.vertical"));
+        assert!(cfg.profiles.auto_detect);
+    }
+
+    #[test]
+    fn builtin_matches_fresh_user_config() {
+        let (_d, paths) = fresh();
+        assert_eq!(builtin(), load(&paths).unwrap());
+    }
+
+    #[test]
+    fn every_default_binding_targets_a_known_action() {
+        let actions = known_actions();
+        let (_d, paths) = fresh();
+        for b in load(&paths).unwrap().keybindings {
+            assert!(actions.contains(&b.action), "{b:?}");
+        }
+    }
+
+    #[test]
+    fn bootstrap_never_overwrites() {
+        let (_d, paths) = fresh();
+        let f = paths.file("main.toml");
+        fs::write(&f, "# perso\n").unwrap();
+        let created = paths.bootstrap().unwrap();
+        assert!(created.is_empty());
+        assert_eq!(fs::read_to_string(f).unwrap(), "# perso\n");
+    }
+
+    #[test]
+    fn reports_all_errors_with_file_names() {
+        let (_d, paths) = fresh();
+        fs::write(paths.file("appearance.toml"), "theme = \"inexistant\"\n[font]\nsize = 200\n").unwrap();
+        fs::write(
+            paths.file("keybindings.toml"),
+            "[bindings]\n\"ctrl+shift+q\" = \"fly.away\"\n\"hyper+x\" = \"tab.new\"\n",
+        )
+        .unwrap();
+        let errs = load(&paths).unwrap_err();
+        let text: Vec<String> = errs.iter().map(|e| e.to_string()).collect();
+        assert!(text.iter().any(|e| e.contains("appearance.toml") && e.contains("inexistant")), "{text:?}");
+        assert!(text.iter().any(|e| e.contains("font.size")), "{text:?}");
+        assert!(text.iter().any(|e| e.contains("fly.away")), "{text:?}");
+        assert!(text.iter().any(|e| e.contains("hyper")), "{text:?}");
+    }
+
+    #[test]
+    fn unknown_keys_are_rejected_with_location() {
+        let (_d, paths) = fresh();
+        fs::write(paths.file("main.toml"), "[general]\nscrolback = 5\n").unwrap();
+        let errs = load(&paths).unwrap_err();
+        assert_eq!(errs.len(), 1);
+        assert_eq!(errs[0].file, "main.toml");
+        assert!(errs[0].message.contains("scrolback"), "{}", errs[0].message);
+        assert!(errs[0].message.contains("line 2"), "{}", errs[0].message);
+    }
+
+    #[test]
+    fn user_bindings_override_and_unbind() {
+        let (_d, paths) = fresh();
+        fs::write(paths.file("keybindings.toml"), "[bindings]\n\"alt+d\" = \"none\"\n\"Shift+Ctrl+N\" = \"tab.new\"\n")
+            .unwrap();
+        let cfg = load(&paths).unwrap();
+        assert!(!cfg.keybindings.iter().any(|b| b.keys == "alt+d"));
+        assert!(cfg.keybindings.iter().any(|b| b.keys == "ctrl+shift+n" && b.action == "tab.new"));
+        assert!(cfg.keybindings.iter().any(|b| b.keys == "ctrl+shift+t"));
+    }
+
+    #[test]
+    fn duplicate_chords_are_errors() {
+        let (_d, paths) = fresh();
+        fs::write(
+            paths.file("keybindings.toml"),
+            "[bindings]\n\"ctrl+shift+n\" = \"tab.new\"\n\"shift+ctrl+n\" = \"tab.close\"\n",
+        )
+        .unwrap();
+        let errs = load(&paths).unwrap_err();
+        assert!(errs[0].message.contains("même combinaison"), "{errs:?}");
+    }
+
+    #[test]
+    fn custom_theme_is_loaded_and_validated() {
+        let (_d, paths) = fresh();
+        let mut t = defaults::BUILTIN_THEMES[0].1.replace("id = \"catppuccin-mocha\"", "id = \"mon-theme\"");
+        fs::write(paths.themes_dir.join("custom/mon-theme.toml"), &t).unwrap();
+        fs::write(paths.file("appearance.toml"), "theme = \"mon-theme\"\n").unwrap();
+        let cfg = load(&paths).unwrap();
+        assert!(!cfg.themes["mon-theme"].builtin);
+
+        t = t.replace("background = \"#1e1e2e\"", "background = \"bleu\"");
+        fs::write(paths.themes_dir.join("custom/mon-theme.toml"), &t).unwrap();
+        let errs = load(&paths).unwrap_err();
+        assert!(errs.iter().any(|e| e.message.contains("bleu")), "{errs:?}");
+    }
+
+    #[test]
+    fn profiles_are_validated() {
+        let (_d, paths) = fresh();
+        fs::write(
+            paths.file("profiles.toml"),
+            "[[profile]]\nid = \"Bad Id\"\ncommand = \"x\"\n\n[[profile]]\nid = \"ok\"\ncommand = \"\"\n\n[[profile]]\nid = \"t\"\ncommand = \"sh\"\ntheme = \"nope\"\n",
+        )
+        .unwrap();
+        let errs = load(&paths).unwrap_err();
+        let all = format!("{errs:?}");
+        assert!(all.contains("Bad Id"));
+        assert!(all.contains("« command » est requis"));
+        assert!(all.contains("nope"));
+    }
+}

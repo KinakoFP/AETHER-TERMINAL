@@ -1,0 +1,26 @@
+# Profils de shell.
+# Les shells installés (PowerShell 7, Windows PowerShell, CMD, Git Bash,
+# distributions WSL) sont détectés automatiquement si auto_detect = true.
+# Un profil défini ici avec le même id qu'un profil détecté le remplace.
+
+auto_detect = true
+
+# Exemple de profil personnalisé (décommentez pour l'activer) :
+#
+# [[profile]]
+# id = "pwsh-projets"
+# name = "PowerShell — Projets"
+# command = "pwsh.exe"
+# args = ["-NoLogo"]
+# cwd = "~/Projets"
+# env = { AETHER = "1" }
+# theme = "tokyo-night"   # facultatif : thème propre à ce profil
+# font_size = 13          # facultatif
+#
+# Exemple SSH (utilise OpenSSH de Windows) :
+#
+# [[profile]]
+# id = "serveur"
+# name = "SSH — serveur"
+# command = "ssh.exe"
+# args = ["utilisateur@exemple.org"]

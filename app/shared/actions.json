@@ -1,0 +1,106 @@
+[
+  {
+    "id": "tab.new",
+    "title": "Nouvel onglet (profil par défaut)"
+  },
+  {
+    "id": "tab.close",
+    "title": "Fermer l'onglet"
+  },
+  {
+    "id": "tab.next",
+    "title": "Onglet suivant"
+  },
+  {
+    "id": "tab.prev",
+    "title": "Onglet précédent"
+  },
+  {
+    "id": "tab.move.left",
+    "title": "Déplacer l'onglet vers la gauche"
+  },
+  {
+    "id": "tab.move.right",
+    "title": "Déplacer l'onglet vers la droite"
+  },
+  {
+    "id": "pane.split.horizontal",
+    "title": "Diviser horizontalement (nouveau panneau en dessous)"
+  },
+  {
+    "id": "pane.split.vertical",
+    "title": "Diviser verticalement (nouveau panneau à droite)"
+  },
+  {
+    "id": "pane.close",
+    "title": "Fermer le panneau"
+  },
+  {
+    "id": "pane.focus.next",
+    "title": "Panneau suivant"
+  },
+  {
+    "id": "pane.focus.prev",
+    "title": "Panneau précédent"
+  },
+  {
+    "id": "pane.swap.next",
+    "title": "Échanger le panneau avec le suivant"
+  },
+  {
+    "id": "palette.toggle",
+    "title": "Palette de commandes"
+  },
+  {
+    "id": "search.toggle",
+    "title": "Rechercher dans la sortie"
+  },
+  {
+    "id": "clipboard.copy",
+    "title": "Copier la sélection"
+  },
+  {
+    "id": "clipboard.paste",
+    "title": "Coller"
+  },
+  {
+    "id": "font.increase",
+    "title": "Agrandir la police"
+  },
+  {
+    "id": "font.decrease",
+    "title": "Réduire la police"
+  },
+  {
+    "id": "font.reset",
+    "title": "Taille de police par défaut"
+  },
+  {
+    "id": "terminal.clear",
+    "title": "Effacer le tampon de défilement"
+  },
+  {
+    "id": "config.open",
+    "title": "Ouvrir le dossier de configuration"
+  },
+  {
+    "id": "config.reload",
+    "title": "Recharger la configuration"
+  },
+  {
+    "id": "window.toggle-fullscreen",
+    "title": "Plein écran"
+  },
+  {
+    "id": "profile.menu",
+    "title": "Nouvel onglet avec un profil…"
+  },
+  {
+    "id": "theme.menu",
+    "title": "Changer de thème…"
+  },
+  {
+    "id": "config.errors",
+    "title": "Afficher les erreurs de configuration"
+  }
+]

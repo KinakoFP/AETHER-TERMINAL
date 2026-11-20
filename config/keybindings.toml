@@ -1,0 +1,29 @@
+# Raccourcis clavier : "touches" = "action".
+# Modificateurs : ctrl, shift, alt, meta. Exemple : "ctrl+shift+t".
+# Pour désactiver un raccourci par défaut, associez-le à "none".
+# Liste des actions : palette de commandes (ctrl+shift+p) ou docs/keybindings.md.
+#
+# Attention : alt+d est aussi « supprimer le mot suivant » dans Bash/Readline.
+# Rebindez-le si vous l'utilisez.
+
+[bindings]
+"ctrl+shift+t" = "tab.new"
+"ctrl+shift+w" = "tab.close"
+"ctrl+tab" = "tab.next"
+"ctrl+shift+tab" = "tab.prev"
+"alt+shift+d" = "pane.split.horizontal"
+"alt+d" = "pane.split.vertical"
+"ctrl+shift+x" = "pane.close"
+"alt+right" = "pane.focus.next"
+"alt+left" = "pane.focus.prev"
+"ctrl+shift+p" = "palette.toggle"
+"ctrl+shift+f" = "search.toggle"
+"ctrl+shift+c" = "clipboard.copy"
+"ctrl+shift+v" = "clipboard.paste"
+"ctrl+=" = "font.increase"
+"ctrl+-" = "font.decrease"
+"ctrl+0" = "font.reset"
+"ctrl+shift+k" = "terminal.clear"
+"ctrl+," = "config.open"
+"ctrl+shift+r" = "config.reload"
+"f11" = "window.toggle-fullscreen"

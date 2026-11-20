@@ -1,0 +1,23 @@
+# AETHER TERMINAL — configuration générale
+# Ce fichier est rechargé à chaud : enregistrez, le terminal applique
+# la nouvelle configuration si elle est valide (sinon il garde la précédente).
+
+[general]
+# Identifiant d'un profil de profiles.toml, ou "auto" (premier shell détecté :
+# PowerShell 7 > Windows PowerShell > CMD sous Windows).
+default_profile = "auto"
+# Lignes conservées dans l'historique de chaque panneau.
+scrollback = 10000
+# Demander confirmation avant de fermer un onglet dont le shell tourne encore.
+confirm_close = true
+# Copier automatiquement la sélection dans le presse-papiers.
+copy_on_select = false
+
+[topbar]
+enabled = true
+show_profile = true
+
+[statusbar]
+enabled = true
+# Éléments disponibles : "profile", "cwd", "exit", "size", "pid"
+items = ["profile", "cwd", "exit", "size"]

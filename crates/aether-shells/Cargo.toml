@@ -1,0 +1,15 @@
+[package]
+name = "aether-shells"
+description = "Détection des shells installés (PowerShell, CMD, Git Bash, WSL…) et résolution des profils"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+aether-config = { path = "../aether-config" }
+dirs = "6"
+
+[dev-dependencies]
+tempfile.workspace = true

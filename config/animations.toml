@@ -1,0 +1,4 @@
+# Animations de l'interface (pas du contenu du terminal).
+enabled = true
+# Durée de base en millisecondes (0 à 1000).
+duration_ms = 140

@@ -1,0 +1,33 @@
+# Apparence. Thèmes intégrés : catppuccin-mocha, catppuccin-latte, tokyo-night,
+# nord, gruvbox-dark, dracula, rose-pine, one-dark.
+# Thèmes perso : déposez un fichier .toml dans themes/custom/.
+theme = "catppuccin-mocha"
+
+# Couleur d'accent ("" = celle du thème). Format #rrggbb.
+accent = ""
+
+[font]
+family = "Cascadia Code, JetBrains Mono, Consolas, monospace"
+size = 14
+line_height = 1.2
+weight = "normal"
+weight_bold = "bold"
+
+[cursor]
+# "block", "bar" ou "underline"
+style = "bar"
+blink = true
+
+[window]
+# Opacité du fond (0.3 à 1.0). 1.0 = opaque.
+opacity = 0.92
+# Effet de fond Windows : "none", "mica", "acrylic" ou "blur".
+effect = "mica"
+# Marge intérieure des panneaux, en pixels.
+padding = 10
+# Rayon des coins, en pixels.
+radius = 10
+# Épaisseur des bordures entre panneaux.
+border_width = 1
+# Largeur des séparateurs de panneaux.
+gap = 6

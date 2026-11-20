@@ -1,0 +1,40 @@
+// Appels vers le backend Rust. Toute la logique système (processus, fichiers)
+// reste côté Rust ; l'interface n'a aucune permission de fichiers ni de shell.
+
+import { Channel, invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { ConfigError, SpawnResult, StatePayload } from "./types";
+
+export const getState = () => invoke<StatePayload>("get_state");
+export const reloadConfig = () => invoke<void>("reload_config");
+export const setTheme = (theme: string) => invoke<string | null>("set_theme", { theme });
+export const openConfigDir = () => invoke<void>("open_config_dir");
+
+export function spawnSession(
+  profileId: string | null,
+  cols: number,
+  rows: number,
+  cwd: string | null,
+  onOutput: (data: Uint8Array | string) => void,
+): Promise<SpawnResult> {
+  const channel = new Channel<unknown>();
+  channel.onmessage = (msg) => {
+    if (msg instanceof ArrayBuffer) onOutput(new Uint8Array(msg));
+    else if (msg instanceof Uint8Array) onOutput(msg);
+    else if (Array.isArray(msg)) onOutput(Uint8Array.from(msg as number[]));
+    else if (typeof msg === "string") onOutput(msg);
+  };
+  return invoke<SpawnResult>("spawn_session", { profileId, cols, rows, cwd, onOutput: channel });
+}
+
+export const writeSession = (id: number, data: string) => invoke<void>("write_session", { id, data });
+export const writeSessionBinary = (id: number, data: number[]) => invoke<void>("write_session_binary", { id, data });
+export const resizeSession = (id: number, cols: number, rows: number) => invoke<void>("resize_session", { id, cols, rows });
+export const killSession = (id: number) => invoke<void>("kill_session", { id });
+
+export const onSessionExit = (cb: (p: { id: number; code: number | null }) => void): Promise<UnlistenFn> =>
+  listen<{ id: number; code: number | null }>("session-exit", (e) => cb(e.payload));
+export const onConfigChanged = (cb: (p: StatePayload) => void): Promise<UnlistenFn> =>
+  listen<StatePayload>("config-changed", (e) => cb(e.payload));
+export const onConfigError = (cb: (errs: ConfigError[]) => void): Promise<UnlistenFn> =>
+  listen<ConfigError[]>("config-error", (e) => cb(e.payload));

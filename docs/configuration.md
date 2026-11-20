@@ -1,0 +1,116 @@
+# Configuration
+
+## Emplacement
+
+| Système | Dossier |
+|---|---|
+| Windows | `%APPDATA%\Aether\` |
+| Linux | `~/.config/aether/` |
+| Tous | ou le dossier indiqué par la variable `AETHER_HOME` |
+
+`Ctrl+,` (ou la palette → « Ouvrir le dossier de configuration ») l'ouvre
+dans l'Explorateur.
+
+```text
+Aether/
+├── config/
+│   ├── main.toml          général, barre du haut, barre d'état
+│   ├── appearance.toml    thème, police, curseur, fenêtre
+│   ├── animations.toml    animations de l'interface
+│   ├── keybindings.toml   raccourcis
+│   ├── profiles.toml      profils de shell
+│   └── plugins.toml       réservé (plugins non implémentés)
+├── themes/custom/         vos thèmes (.toml)
+├── backups/               sauvegardes automatiques avant modification
+└── logs/aether.log        journal (sans saisie ni sortie de terminal)
+```
+
+Au premier lancement, les fichiers sont créés avec des valeurs par défaut
+commentées. Un fichier existant n'est **jamais** écrasé. Supprimer un fichier
+le fait recréer au prochain lancement.
+
+## Rechargement à chaud
+
+Enregistrez un fichier : Aether le valide puis l'applique (thème, police,
+raccourcis, barres, profils…). S'il y a une erreur, la configuration
+précédente reste active, une notification s'affiche et la barre d'état
+indique « ⚠ N erreurs de config » ; cliquez dessus pour voir le détail
+(fichier, ligne, colonne, message). `Ctrl+Shift+R` force un rechargement.
+
+Ce qui n'est pas rechargé à chaud : les shells **détectés** (au démarrage
+seulement) et les processus déjà lancés (un changement de profil s'applique
+aux nouveaux panneaux).
+
+## main.toml
+
+| Clé | Valeur | Défaut |
+|---|---|---|
+| `general.default_profile` | id de profil ou `"auto"` | `"auto"` |
+| `general.scrollback` | 0 – 1 000 000 lignes | 10000 |
+| `general.confirm_close` | demander avant de fermer un shell actif | true |
+| `general.copy_on_select` | copier la sélection automatiquement | false |
+| `topbar.enabled` / `topbar.show_profile` | afficher la barre / le profil actif | true |
+| `statusbar.enabled` | afficher la barre d'état | true |
+| `statusbar.items` | parmi `profile`, `cwd`, `exit`, `size`, `pid` | 4 premiers |
+
+## appearance.toml
+
+| Clé | Valeur |
+|---|---|
+| `theme` | id d'un thème (intégré ou `themes/custom`) |
+| `accent` | `#rrggbb` ou `""` (accent du thème) |
+| `font.family` | liste CSS de polices |
+| `font.size` | 6 – 72 |
+| `font.line_height` | 0.8 – 3.0 |
+| `font.weight`, `font.weight_bold` | `normal`, `bold`, `100`…`900` |
+| `cursor.style` | `block`, `bar`, `underline` |
+| `cursor.blink` | true / false |
+| `window.opacity` | 0.3 – 1.0 |
+| `window.effect` | `none`, `mica`, `acrylic`, `blur` (Windows) |
+| `window.padding`, `radius`, `border_width`, `gap` | pixels |
+
+Mica nécessite Windows 11 ; Acrylic/Blur fonctionnent aussi sous Windows 10.
+Sur un système qui ne les gère pas, seul le fond semi-transparent s'applique.
+
+## Thèmes
+
+Intégrés : `catppuccin-mocha`, `catppuccin-latte` (clair), `tokyo-night`,
+`nord`, `gruvbox-dark`, `dracula`, `rose-pine`, `one-dark`.
+
+Thème personnalisé : copiez un fichier de `themes/` du dépôt dans
+`themes/custom/`, changez `id` et les couleurs. Un thème personnalisé qui
+reprend l'`id` d'un thème intégré le remplace. Toutes les couleurs sont
+vérifiées (`#rgb`, `#rrggbb` ou `#rrggbbaa`).
+
+Changer de thème depuis la palette (`Ctrl+Shift+P`, « Thème ») modifie
+`appearance.toml` : sauvegarde dans `backups/` d'abord, commentaires
+conservés.
+
+## profiles.toml
+
+```toml
+auto_detect = true   # PowerShell 7, Windows PowerShell, CMD, Git Bash, WSL
+
+[[profile]]
+id = "dev"                 # minuscules, chiffres, - ou _
+name = "PowerShell — dev"
+command = "pwsh.exe"
+args = ["-NoLogo"]
+cwd = "~/Projets"          # ~ = dossier personnel
+env = { RUST_LOG = "debug" }
+theme = "tokyo-night"      # facultatif
+font_size = 13             # facultatif
+```
+
+Ids des profils détectés : `pwsh`, `windows-powershell`, `cmd`, `git-bash`,
+`wsl-<distribution>` (ex. `wsl-ubuntu`, `wsl-archlinux`).
+
+- Même `id` qu'un profil détecté : vos champs remplacent les siens.
+- `hidden = true` : masque le profil.
+- SSH : `command = "ssh.exe"`, `args = ["utilisateur@hôte"]` (OpenSSH de
+  Windows). Les mots de passe ne sont jamais stockés par Aether : utilisez
+  des clés et `ssh-agent`.
+
+## keybindings.toml
+
+Voir [keybindings.md](keybindings.md).

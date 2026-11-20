@@ -1,0 +1,12 @@
+[package]
+name = "aether-pty"
+description = "Sessions pseudo-terminal d'Aether (ConPTY sous Windows, openpty ailleurs) via portable-pty"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+portable-pty = "0.9"
+thiserror.workspace = true
+log.workspace = true
