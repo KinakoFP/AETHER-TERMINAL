@@ -41,7 +41,7 @@ blink = true
 #   neon      comme glass, halo d'accent autour du panneau actif
 #   frost     verre clair et flou, grands coins
 #   outline   presque aucun fond, un simple trait
-# Pour l'effet « bureau en tuiles » : style = "glass", opacity = 0.35, gap = 10, radius = 3.
+# Pour l'effet « bureau en tuiles » : style = "glass", opacity = 0.35, gap = 10, radius = 10.
 style = "solid"
 # Repère du panneau actif : "accent", "glow" ou "none".
 focus = "accent"

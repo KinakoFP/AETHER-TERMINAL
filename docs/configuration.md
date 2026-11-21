@@ -108,7 +108,7 @@ Fenêtres presque transparentes, bord fin et espace entre elles :
 style = "glass"      # ou brackets, neon, frost, outline
 opacity = 0.35
 gap = 10
-radius = 3
+radius = 10
 border_width = 1
 effect = "acrylic"
 

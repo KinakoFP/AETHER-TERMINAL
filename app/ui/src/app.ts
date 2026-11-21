@@ -801,7 +801,7 @@ export class App implements PaneHost {
           [
             ["mode", "tiling"],
             ["window.gap", 10],
-            ["window.radius", 3],
+            ["window.radius", 10],
             ["topbar.enabled", true],
             ["prompt.style", "capsule"],
           ],
@@ -847,6 +847,9 @@ export class App implements PaneHost {
     const top = cfg.main.topbar;
     items.push({ group: "Barre haut", label: "Capsules flottantes (onglets numérotés, heure)", hint: top.enabled && top.style === "pills" ? "actuel" : undefined, run: () => void this.setLooks([["topbar.enabled", true], ["topbar.style", "pills"]]) });
     items.push({ group: "Barre haut", label: "Barre d'onglets classique", hint: top.enabled && top.style === "tabs" ? "actuel" : undefined, run: () => void this.setLooks([["topbar.enabled", true], ["topbar.style", "tabs"]]) });
+    for (const [r, label] of [[0, "droits"], [4, "légèrement arrondis"], [10, "arrondis"], [14, "très arrondis"], [20, "bulles"]] as const) {
+      items.push({ group: "Coins", label: `Coins ${label} (${r} px)`, hint: w.radius === r ? "actuel" : undefined, run: () => void this.setLook("window.radius", r) });
+    }
     const sb = cfg.main.statusbar.enabled;
     items.push({ group: "Barre bas", label: sb ? "Masquer la barre d'état" : "Afficher la barre d'état", run: () => void this.setLook("statusbar.enabled", !sb) });
     const prompts = ["capsule", "slant", "hairline", "ghost", "rail", "tags", "twoline", "powerline", "pills", "minimal", "brackets", "breadcrumb", "box", "badge", "classic"];
