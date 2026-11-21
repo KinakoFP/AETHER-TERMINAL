@@ -101,6 +101,7 @@ export interface Config {
     statusbar: { enabled: boolean; items: StatusItem[] };
   };
   appearance: {
+    mode: "classic" | "tiling";
     theme: string;
     accent: string;
     font: { family: string; size: number; line_height: number; weight: string; weight_bold: string };

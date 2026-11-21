@@ -42,6 +42,8 @@ pub struct AppState {
     /// Fichiers déjà sauvegardés pendant cette session (réglages d'apparence
     /// changés depuis l'interface : une sauvegarde par fichier, pas à chaque cran).
     backed_up: std::sync::Mutex<std::collections::HashSet<String>>,
+    /// Mesures système de la barre du bureau en tuiles (créées au premier appel).
+    sys: std::sync::Mutex<Option<sysinfo::System>>,
 }
 
 /// Empreinte du contenu de tous les fichiers .toml de config/ et themes/.
@@ -161,12 +163,22 @@ fn apply_autostart(app: &AppHandle) {
 
 fn apply_window_effect(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else { return };
-    let effect = {
+    let (effect, solid, tiling) = {
         let state = app.state::<AppState>();
         let snap = state.current.read().unwrap();
-        // appearance.toml d'abord, puis le thème, puis Mica.
-        snap.config.window_effect()
+        let cfg = &snap.config;
+        (cfg.window_effect(), cfg.window_style() == aether_config::WindowStyle::Solid, cfg.tiling())
     };
+    // Bureau en tuiles : la fenêtre occupe l'écran, comme sous Hyprland.
+    if tiling && !window.is_maximized().unwrap_or(true) {
+        let _ = window.maximize();
+    }
+    // Bordure de 1 px et ombre de Windows : elles encadrent la fenêtre. Les
+    // styles translucides les retirent pour que les panneaux flottent sur le
+    // fond d'écran, comme sur un bureau en tuiles.
+    if let Err(e) = window.set_shadow(solid) {
+        log::info!("ombre de fenêtre non appliquée : {e}");
+    }
     let effects = match effect {
         WindowEffect::None => None,
         WindowEffect::Mica => Some(EffectsBuilder::new().effect(Effect::Mica).build()),
@@ -331,10 +343,11 @@ fn set_theme(app: AppHandle, state: State<'_, AppState>, theme: String) -> Resul
     Ok(backup.map(|p| p.display().to_string()))
 }
 
-/// Réglage d'apparence changé depuis l'interface (menu Apparence, Ctrl+Alt+↑/↓).
-/// Seules les clés listées ici sont modifiables, avec des valeurs vérifiées.
-#[tauri::command]
-fn set_appearance(app: AppHandle, state: State<'_, AppState>, key: String, value: serde_json::Value) -> Result<(), String> {
+/// Une clé modifiable depuis l'interface : fichier, chemin et valeur vérifiée.
+type AppearanceEdit = (&'static str, &'static [&'static str], toml_edit::Value);
+
+/// Vérifie un réglage d'apparence. Seules les clés listées ici sont acceptées.
+fn appearance_edit(key: &str, value: &serde_json::Value) -> Result<AppearanceEdit, String> {
     const WINDOW_STYLES: &[&str] = &["solid", "glass", "brackets", "neon", "frost", "outline"];
     const EFFECTS: &[&str] = &["none", "mica", "acrylic", "blur"];
     let text = |allowed: &[&str]| -> Result<toml_edit::Value, String> {
@@ -343,27 +356,67 @@ fn set_appearance(app: AppHandle, state: State<'_, AppState>, key: String, value
             _ => Err(format!("{key} : valeur refusée ({value})")),
         }
     };
+    let pixels = || -> Result<toml_edit::Value, String> {
+        value.as_i64().filter(|n| (0..=32).contains(n)).map(toml_edit::Value::from).ok_or_else(|| format!("{key} : 0 à 32 attendu"))
+    };
+    let boolean = || value.as_bool().map(toml_edit::Value::from).ok_or_else(|| format!("{key} : booléen attendu"));
     let prompt_styles: Vec<String> = aether_config::PromptStyle::ALL
         .iter()
         .filter_map(|s| serde_json::to_value(s).ok().and_then(|v| v.as_str().map(String::from)))
         .collect();
     let prompt_refs: Vec<&str> = prompt_styles.iter().map(String::as_str).collect();
-    let (file, path, v): (&str, &[&str], toml_edit::Value) = match key.as_str() {
+    Ok(match key {
         "window.opacity" => {
             let o = value.as_f64().filter(|o| (0.05..=1.0).contains(o)).ok_or("opacité attendue entre 0.05 et 1")?;
             ("appearance.toml", &["window", "opacity"], ((o * 100.0).round() / 100.0).into())
         }
         "window.style" => ("appearance.toml", &["window", "style"], text(WINDOW_STYLES)?),
         "window.effect" => ("appearance.toml", &["window", "effect"], text(EFFECTS)?),
+        "window.gap" => ("appearance.toml", &["window", "gap"], pixels()?),
+        "window.radius" => ("appearance.toml", &["window", "radius"], pixels()?),
         "prompt.style" => ("appearance.toml", &["prompt", "style"], text(&prompt_refs)?),
+        "mode" => ("appearance.toml", &["mode"], text(&["classic", "tiling"])?),
         "topbar.style" => ("main.toml", &["topbar", "style"], text(&["tabs", "pills"])?),
-        "topbar.enabled" => ("main.toml", &["topbar", "enabled"], value.as_bool().ok_or("booléen attendu")?.into()),
+        "topbar.enabled" => ("main.toml", &["topbar", "enabled"], boolean()?),
+        "statusbar.enabled" => ("main.toml", &["statusbar", "enabled"], boolean()?),
         _ => return Err(format!("réglage inconnu : {key}")),
-    };
-    let first = state.backed_up.lock().unwrap().insert(file.to_string());
-    edit::set_value(&state.paths, file, path, v, first).map_err(|e| e.to_string())?;
+    })
+}
+
+/// Réglages d'apparence changés depuis l'interface (menu Apparence,
+/// Ctrl+Alt+↑/↓). Tout est vérifié avant d'écrire quoi que ce soit, puis la
+/// configuration est rechargée une seule fois.
+#[tauri::command]
+fn set_appearance(app: AppHandle, state: State<'_, AppState>, entries: Vec<(String, serde_json::Value)>) -> Result<(), String> {
+    let edits = entries.iter().map(|(k, v)| appearance_edit(k, v)).collect::<Result<Vec<_>, _>>()?;
+    for (file, path, value) in edits {
+        let first = state.backed_up.lock().unwrap().insert(file.to_string());
+        edit::set_value(&state.paths, file, path, value, first).map_err(|e| e.to_string())?;
+    }
     reload_and_notify(&app);
     Ok(())
+}
+
+#[derive(Serialize)]
+struct SystemStats {
+    /// Charge CPU moyenne, 0–100.
+    cpu: f32,
+    /// Mémoire utilisée, 0–100.
+    memory: f32,
+}
+
+/// CPU et mémoire pour la barre du bureau en tuiles (appelé toutes les quelques secondes).
+#[tauri::command]
+fn system_stats(state: State<'_, AppState>) -> SystemStats {
+    use sysinfo::{CpuRefreshKind, MemoryRefreshKind, RefreshKind, System};
+    let mut guard = state.sys.lock().unwrap();
+    let sys = guard.get_or_insert_with(|| {
+        System::new_with_specifics(RefreshKind::nothing().with_cpu(CpuRefreshKind::nothing().with_cpu_usage()).with_memory(MemoryRefreshKind::nothing().with_ram()))
+    });
+    sys.refresh_cpu_usage();
+    sys.refresh_memory();
+    let total = sys.total_memory().max(1) as f32;
+    SystemStats { cpu: sys.global_cpu_usage(), memory: sys.used_memory() as f32 / total * 100.0 }
 }
 
 /// Aperçu exact du prompt d'un thème (brouillon du Studio), en séquences ANSI.
@@ -492,6 +545,7 @@ pub fn run() {
         errors: RwLock::new(errors),
         fingerprint: std::sync::Mutex::new(0),
         backed_up: std::sync::Mutex::new(std::collections::HashSet::new()),
+        sys: std::sync::Mutex::new(None),
     };
     *state.fingerprint.lock().unwrap() = fingerprint(&state.paths);
     *state.current.write().unwrap() = state.snapshot_for(config);
@@ -518,6 +572,7 @@ pub fn run() {
             kill_session,
             set_theme,
             set_appearance,
+            system_stats,
             preview_prompt,
             save_theme,
             open_config_dir,

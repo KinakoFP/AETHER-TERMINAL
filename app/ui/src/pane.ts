@@ -189,6 +189,13 @@ export class TerminalPane {
     this.exited = true;
     this.exitCode = code;
     this.sessionId = null;
+    // « exit » (code 0) : la fenêtre se ferme, comme un terminal sous Arch.
+    // En cas d'erreur, on laisse le message pour pouvoir le lire.
+    if (code === 0) {
+      this.host.onPaneChanged(this);
+      window.setTimeout(() => this.host.onPaneCloseRequest(this), 120);
+      return;
+    }
     const color = code === 0 ? "32" : "31";
     this.term.write(
       `\r\n\x1b[${color}m● Processus terminé (code ${code ?? "inconnu"})\x1b[0m  ` +

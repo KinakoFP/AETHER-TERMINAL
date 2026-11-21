@@ -8,6 +8,16 @@
 # Thèmes perso : déposez un fichier .toml dans themes/custom/.
 theme = "aether"
 
+# Mode d'affichage, pour tous les thèmes :
+#   "classic"  fenêtre avec barre d'onglets et boutons
+#   "tiling"   bureau en tuiles façon Arch/Hyprland : fenêtres flottantes et
+#              transparentes sur le fond d'écran, barre façon Waybar (espaces,
+#              CPU, mémoire, heure), pas de cadre, Ctrl+Q ferme la fenêtre active,
+#              Ctrl+1…9 change d'espace. Le thème garde ses couleurs mais
+#              n'impose plus ni opacité ni effet (0.35 et aucun par défaut).
+# Basculer sans éditer : Ctrl+Shift+A › Mode.
+mode = "classic"
+
 # Couleur d'accent ("" = celle du thème). Format #rrggbb.
 accent = ""
 
@@ -47,7 +57,9 @@ corner_marks = false
 # styles translucides (le fond d'écran se voit dans les espaces), sinon `opacity`.
 # frame_opacity = 0
 # Effet de fond Windows : "none" (le fond d'écran se voit net à travers),
-# "mica", "acrylic" ou "blur" (flouté). Fixé ici, il passe avant celui du
+# "acrylic" ou "blur" (flouté ; il faut « Effets de transparence » activé dans
+# Paramètres Windows › Personnalisation › Couleurs), "mica" (fond OPAQUE
+# teinté : avec lui, l'opacité ne laisse rien voir). Fixé ici, il passe avant celui du
 # thème ; sans cette ligne, c'est celui du thème (Mica par défaut).
 # effect = "none"
 # Marge intérieure des panneaux, en pixels.

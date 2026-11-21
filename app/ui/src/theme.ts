@@ -47,10 +47,30 @@ export function xtermTheme(t: Theme): ITheme {
 }
 
 export const DEFAULT_OPACITY = 0.92;
+export const TILING_OPACITY = 0.35;
 
-/** Opacité effective : appearance.toml, sinon le thème, sinon 0.92. */
+export const isTiling = (config: Config) => config.appearance.mode === "tiling";
+
+/**
+ * Opacité effective (même règle que le backend). Classique : appearance.toml,
+ * sinon le thème, sinon 0.92. Bureau en tuiles : appearance.toml, sinon 0.35.
+ */
 export function effectiveOpacity(config: Config, theme?: Theme): number {
+  if (isTiling(config)) return config.appearance.window.opacity ?? TILING_OPACITY;
   return config.appearance.window.opacity ?? theme?.window?.opacity ?? DEFAULT_OPACITY;
+}
+
+/** Effet de fond effectif. En bureau en tuiles, jamais Mica (fond opaque). */
+export function effectiveEffect(config: Config, theme?: Theme): string {
+  const own = config.appearance.window.effect;
+  if (isTiling(config)) return own && own !== "mica" ? own : "none";
+  return own ?? theme?.window?.effect ?? "mica";
+}
+
+/** Style de panneau effectif : en bureau en tuiles, `solid` devient `glass`. */
+export function effectiveStyle(config: Config): string {
+  const s = config.appearance.window.style ?? "solid";
+  return isTiling(config) && s === "solid" ? "glass" : s;
 }
 
 export function applyAppearance(config: Config, override?: Theme): Theme {
@@ -59,7 +79,8 @@ export function applyAppearance(config: Config, override?: Theme): Theme {
   const a = config.appearance;
   const accent = a.accent || ui.accent;
   // appearance.toml d'abord, puis le thème, puis 0.92 (même règle que le backend).
-  const w = { ...a.window, opacity: effectiveOpacity(config, theme) };
+  const tiling = isTiling(config);
+  const w = { ...a.window, opacity: effectiveOpacity(config, theme), style: effectiveStyle(config) };
   const root = document.documentElement;
   const vars: Record<string, string> = {
     "--bg": rgba(ui.background, w.opacity),
@@ -83,16 +104,18 @@ export function applyAppearance(config: Config, override?: Theme): Theme {
     "--inactive-dim": String(w.inactive_dim ?? 0),
     // Fond entre les panneaux : transparent pour les styles « verre », pour
     // laisser voir le fond d'écran dans les espaces.
-    "--frame-bg": rgba(ui.background, w.frame_opacity ?? (w.style === "solid" ? w.opacity : 0)),
+    "--frame-bg": rgba(ui.background, w.frame_opacity ?? (w.style === "solid" && !tiling ? w.opacity : 0)),
     "--duration": `${config.animations.enabled ? config.animations.duration_ms : 0}ms`,
     "--ui-font": `"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif`,
     "--mono-font": a.font.family,
   };
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
   root.dataset.variant = theme.variant;
-  root.dataset.wstyle = w.style ?? "solid";
+  root.dataset.wstyle = w.style;
+  root.dataset.mode = tiling ? "tiling" : "classic";
   root.dataset.focus = w.style === "neon" ? "glow" : (w.focus ?? "accent");
-  root.dataset.topbar = config.main.topbar.style ?? "tabs";
+  // Bureau en tuiles : barre façon Waybar, quel que soit topbar.style.
+  root.dataset.topbar = tiling ? "arch" : (config.main.topbar.style ?? "tabs");
   root.classList.toggle("corner-marks", w.style === "brackets" || !!w.corner_marks);
   root.classList.toggle("no-anim", !config.animations.enabled);
   return theme;

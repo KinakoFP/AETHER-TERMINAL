@@ -36,9 +36,10 @@ Alt+1…9 est aussi l'argument numérique de Readline et PSReadLine, et Alt+D
 | `tab.close` | Ctrl+Shift+W | Fermer l'onglet |
 | `tab.next` / `tab.prev` | Ctrl+Tab / Ctrl+Shift+Tab | Changer d'onglet |
 | `tab.move.left` / `tab.move.right` | — | Réordonner les onglets |
+| `tab.goto.1` … `tab.goto.9` | Ctrl+1 … Ctrl+9 | Aller à l'onglet (espace) n, créé s'il n'existe pas |
 | `pane.split.horizontal` | Alt+Shift+D | Nouveau panneau **en dessous** |
 | `pane.split.vertical` | Alt+D | Nouveau panneau **à droite** |
-| `pane.close` | Alt+Q, Ctrl+Shift+X | Fermer le panneau courant (son shell est arrêté, sans question) |
+| `pane.close` | Ctrl+Q, Alt+Q, Ctrl+Shift+X | Fermer le panneau courant (son shell est arrêté, sans question) |
 | `pane.close.others` | Alt+Shift+Q | Fermer tous les autres panneaux de l'onglet |
 | `pane.focus.left` / `right` / `up` / `down` | Alt+flèches | Panneau voisin dans cette direction |
 | `pane.focus.1` … `pane.focus.9` | Alt+1 … Alt+9 | Aller au panneau n (numéro affiché dans son coin) |

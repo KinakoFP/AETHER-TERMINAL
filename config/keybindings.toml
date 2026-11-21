@@ -12,11 +12,23 @@
 "ctrl+shift+w" = "tab.close"
 "ctrl+tab" = "tab.next"
 "ctrl+shift+tab" = "tab.prev"
+# Espaces (onglets) façon Hyprland : Ctrl+1…9 y va, et le crée s'il n'existe pas.
+"ctrl+1" = "tab.goto.1"
+"ctrl+2" = "tab.goto.2"
+"ctrl+3" = "tab.goto.3"
+"ctrl+4" = "tab.goto.4"
+"ctrl+5" = "tab.goto.5"
+"ctrl+6" = "tab.goto.6"
+"ctrl+7" = "tab.goto.7"
+"ctrl+8" = "tab.goto.8"
+"ctrl+9" = "tab.goto.9"
 "alt+shift+d" = "pane.split.horizontal"
 "alt+d" = "pane.split.vertical"
 "ctrl+shift+x" = "pane.close"
 # Fenêtres (panneaux) : tout passe par Alt pour laisser Ctrl au shell.
 "alt+q" = "pane.close"
+# Comme « killactive » sous Hyprland : ferme la fenêtre active (et Aether si c'était la dernière).
+"ctrl+q" = "pane.close"
 "alt+shift+q" = "pane.close.others"
 "alt+left" = "pane.focus.left"
 "alt+right" = "pane.focus.right"

@@ -24,7 +24,7 @@ import { Palette, type PaletteItem } from "./palette";
 import { TerminalPane, type PaneHost } from "./pane";
 import { SearchBar } from "./search";
 import { Studio } from "./studio";
-import { applyAppearance, effectiveOpacity } from "./theme";
+import { applyAppearance, effectiveEffect, effectiveOpacity, isTiling } from "./theme";
 import type { Config, ConfigError, StatePayload, Theme } from "./types";
 import { confirmDialog, h, infoDialog, popupMenu, toast } from "./ui";
 
@@ -121,15 +121,36 @@ export class App implements PaneHost {
     tick();
     window.setInterval(tick, 10_000);
 
+    // Barre façon Waybar (bureau en tuiles) : CPU et mémoire.
+    const stats = document.getElementById("bar-stats");
+    const poll = () => {
+      if (!stats || !isTiling(this.config())) return;
+      ipc
+        .systemStats()
+        .then((s) => {
+          stats.textContent = `cpu ${Math.round(s.cpu)} %   mém ${Math.round(s.memory)} %`;
+        })
+        .catch(() => (stats.textContent = ""));
+    };
+    poll();
+    window.setInterval(poll, 3000);
+
     if (this.errors.length) {
       toast("Configuration invalide : valeurs par défaut utilisées. Voir la barre d'état.", "error", 6000);
     }
     await this.newTab(null);
   }
 
+  private micaWarned = false;
+
   private applyState(): void {
     const cfg = this.config();
     this.theme = applyAppearance(cfg);
+    // Opacité basse réglée à la main avec Mica : rien ne se verrait, on prévient une fois.
+    if (!this.micaWarned && this.effectiveEffect() === "mica" && effectiveOpacity(cfg, this.theme) < 0.9) {
+      this.micaWarned = true;
+      toast("Transparence invisible : l'effet Mica est un fond opaque. Ctrl+Shift+A › Effet aucun (ou acrylique).", "info", 8000);
+    }
     this.keys.set(cfg.keybindings);
     this.topbar.hidden = !cfg.main.topbar.enabled;
     this.statusbar.hidden = !cfg.main.statusbar.enabled;
@@ -214,6 +235,15 @@ export class App implements PaneHost {
     "tab.close": () => this.closeTab(this.activeTab),
     "tab.next": () => this.selectTab((this.activeTab + 1) % this.tabs.length),
     "tab.prev": () => this.selectTab((this.activeTab - 1 + this.tabs.length) % this.tabs.length),
+    "tab.goto.1": () => this.gotoTab(1),
+    "tab.goto.2": () => this.gotoTab(2),
+    "tab.goto.3": () => this.gotoTab(3),
+    "tab.goto.4": () => this.gotoTab(4),
+    "tab.goto.5": () => this.gotoTab(5),
+    "tab.goto.6": () => this.gotoTab(6),
+    "tab.goto.7": () => this.gotoTab(7),
+    "tab.goto.8": () => this.gotoTab(8),
+    "tab.goto.9": () => this.gotoTab(9),
     "tab.move.left": () => this.moveTab(-1),
     "tab.move.right": () => this.moveTab(1),
     "pane.split.horizontal": () => this.split("column"),
@@ -346,6 +376,12 @@ export class App implements PaneHost {
     tab.panes.get(tab.active)?.focus();
   }
 
+  /** Espace n (onglet n) ; comme sous Hyprland, un espace vide est créé. */
+  private async gotoTab(n: number): Promise<void> {
+    if (n <= this.tabs.length) this.selectTab(n - 1);
+    else await this.newTab(null);
+  }
+
   private moveTab(step: number): void {
     const from = this.activeTab;
     const to = from + step;
@@ -409,7 +445,8 @@ export class App implements PaneHost {
       }
       // Fermer le panneau courant ferme son instance sans question : c'est
       // un geste explicite (Alt+Q). Seule la fermeture de la fenêtre demande.
-      return this.closeTab(this.tabs.indexOf(tab), this.tabs.length === 1);
+      // En bureau en tuiles, comme « killactive » : pas de question non plus.
+      return this.closeTab(this.tabs.indexOf(tab), this.tabs.length === 1 && !isTiling(this.config()));
     }
     this.searchBar.close();
     const fallback = cycle(tab.root, pane.id, -1);
@@ -707,13 +744,35 @@ export class App implements PaneHost {
     this.palette.show(items, placeholder);
   }
 
-  private setLook(key: string, value: string | number | boolean, label?: string): Promise<void> {
+  private setLook(key: string, value: ipc.LookValue, label?: string): Promise<void> {
+    return this.setLooks([[key, value]], label);
+  }
+
+  private setLooks(entries: [string, ipc.LookValue][], label?: string): Promise<void> {
     return ipc
-      .setAppearance(key, value)
+      .setAppearance(entries)
       .then(() => {
         if (label) toast(label, "info", 1400);
       })
       .catch((e) => toast(String(e), "error"));
+  }
+
+  /** Effet de fond effectif (le bureau en tuiles n'utilise jamais Mica). */
+  private effectiveEffect(): string {
+    return effectiveEffect(this.config(), this.theme);
+  }
+
+  /**
+   * Règle l'opacité. Mica est un fond opaque de Windows : avec lui, aucune
+   * transparence ne se voit. On passe donc à « aucun effet » en le disant.
+   */
+  private async setOpacity(value: number, label?: string): Promise<void> {
+    const entries: [string, ipc.LookValue][] = [["window.opacity", value]];
+    if (value < 1 && this.effectiveEffect() === "mica") {
+      entries.unshift(["window.effect", "none"]);
+      toast("Mica est un fond opaque : effet passé à « aucun » pour que le fond d'écran se voie. Ctrl+Shift+A › Effet acrylique pour un fond flouté.", "info", 6000);
+    }
+    await this.setLooks(entries, label);
   }
 
   private stepOpacity(delta: number): void {
@@ -723,7 +782,7 @@ export class App implements PaneHost {
     // Appliqué tout de suite ; la configuration rechargée confirmera.
     this.config().appearance.window.opacity = next;
     this.applyState();
-    void this.setLook("window.opacity", next, `Opacité des fenêtres : ${Math.round(next * 100)} %`);
+    void this.setOpacity(next, `Opacité des fenêtres : ${Math.round(next * 100)} %`);
   }
 
   /** Menu Apparence : style des fenêtres, transparence, effet, barres. */
@@ -732,6 +791,29 @@ export class App implements PaneHost {
     const w = cfg.appearance.window;
     const opacity = effectiveOpacity(cfg, this.theme);
     const items: PaletteItem[] = [];
+    const tiling = isTiling(cfg);
+    items.push({
+      group: "Mode",
+      label: "Bureau en tuiles façon Arch — fenêtres flottantes et transparentes, barre Waybar, Ctrl+Q ferme",
+      hint: tiling ? "actuel" : undefined,
+      run: () =>
+        void this.setLooks(
+          [
+            ["mode", "tiling"],
+            ["window.gap", 10],
+            ["window.radius", 3],
+            ["topbar.enabled", true],
+            ["prompt.style", "capsule"],
+          ],
+          "Bureau en tuiles : Alt+D / Alt+Shift+D divisent, Ctrl+Q ferme, Ctrl+1…9 change d'espace.",
+        ),
+    });
+    items.push({
+      group: "Mode",
+      label: "Fenêtre classique — barre d'onglets, boutons de fenêtre",
+      hint: tiling ? undefined : "actuel",
+      run: () => void this.setLooks([["mode", "classic"]]),
+    });
     const styles: [string, string][] = [
       ["glass", "verre, bord fin"],
       ["brackets", "bord invisible, crochets aux coins"],
@@ -749,22 +831,24 @@ export class App implements PaneHost {
         group: "Opacité",
         label: `${pct} %${pct === 100 ? " (opaque)" : pct <= 20 ? " (presque transparent)" : ""}`,
         hint: here ? "actuel" : undefined,
-        run: () => void this.setLook("window.opacity", pct / 100),
+        run: () => void this.setOpacity(pct / 100),
       });
     }
     const effects: [string, string][] = [
       ["none", "aucun : le fond d'écran se voit net"],
       ["acrylic", "acrylique : fond d'écran flouté"],
-      ["mica", "Mica : teinte du fond d'écran (Windows 11)"],
+      ["mica", "Mica : fond opaque teinté, sans transparence (Windows 11)"],
       ["blur", "flou"],
     ];
-    const effect = w.effect ?? this.theme.window?.effect ?? "mica";
+    const effect = this.effectiveEffect();
     for (const [id, label] of effects) {
       items.push({ group: "Effet", label: `Effet ${label}`, hint: effect === id ? "actuel" : undefined, run: () => void this.setLook("window.effect", id) });
     }
     const top = cfg.main.topbar;
-    items.push({ group: "Barre haut", label: "Capsules flottantes (onglets numérotés, heure)", hint: top.enabled && top.style === "pills" ? "actuel" : undefined, run: () => void this.setLook("topbar.enabled", true).then(() => this.setLook("topbar.style", "pills")) });
-    items.push({ group: "Barre haut", label: "Barre d'onglets classique", hint: top.enabled && top.style === "tabs" ? "actuel" : undefined, run: () => void this.setLook("topbar.enabled", true).then(() => this.setLook("topbar.style", "tabs")) });
+    items.push({ group: "Barre haut", label: "Capsules flottantes (onglets numérotés, heure)", hint: top.enabled && top.style === "pills" ? "actuel" : undefined, run: () => void this.setLooks([["topbar.enabled", true], ["topbar.style", "pills"]]) });
+    items.push({ group: "Barre haut", label: "Barre d'onglets classique", hint: top.enabled && top.style === "tabs" ? "actuel" : undefined, run: () => void this.setLooks([["topbar.enabled", true], ["topbar.style", "tabs"]]) });
+    const sb = cfg.main.statusbar.enabled;
+    items.push({ group: "Barre bas", label: sb ? "Masquer la barre d'état" : "Afficher la barre d'état", run: () => void this.setLook("statusbar.enabled", !sb) });
     const prompts = ["capsule", "slant", "hairline", "ghost", "rail", "tags", "twoline", "powerline", "pills", "minimal", "brackets", "breadcrumb", "box", "badge", "classic"];
     const currentPrompt = cfg.appearance.prompt.style ?? this.theme.prompt.style;
     for (const id of prompts) {

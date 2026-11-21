@@ -60,6 +60,7 @@ aux nouveaux panneaux).
 
 | Clé | Valeur |
 |---|---|
+| `mode` | `classic` (barre d'onglets) ou `tiling` (bureau en tuiles façon Arch, tous thèmes) |
 | `theme` | id d'un thème (intégré ou `themes/custom`) |
 | `accent` | `#rrggbb` ou `""` (accent du thème) |
 | `font.family` | liste CSS de polices |
@@ -80,6 +81,26 @@ aux nouveaux panneaux).
 
 ### Bureau en tuiles
 
+Le plus simple : dans appearance.toml, `mode = "tiling"` (ou **Ctrl+Shift+A ›
+Mode bureau en tuiles**). Valable pour **tous les thèmes**, comme sous Arch avec
+Hyprland :
+
+- fenêtres flottantes et transparentes (35 % par défaut, `window.opacity` pour
+  changer), écart avec le bord, pas de cadre Windows, fenêtre agrandie ;
+- le thème garde ses couleurs mais n'impose plus ni opacité ni effet ; Mica
+  (opaque) est remplacé par « aucun » ;
+- barre façon Waybar : espaces en pastilles (l'actif est allongé), CPU,
+  mémoire, heure et date ; pas de boutons de fenêtre ;
+- **Ctrl+Q** ferme la fenêtre active (et Aether si c'était la dernière),
+  `exit` aussi ; **Ctrl+1…9** va à l'espace n et le crée s'il n'existe pas ;
+  Alt+D / Alt+Shift+D divisent, Alt+flèches changent de fenêtre.
+
+`mode = "classic"` (ou Ctrl+Shift+A › Fenêtre classique) remet la barre
+d'onglets et les boutons. `[topbar] enabled = false` dans main.toml retire
+toute barre.
+
+Réglage à la main, sans le mode :
+
 Fenêtres presque transparentes, bord fin et espace entre elles :
 
 ```toml
@@ -98,14 +119,21 @@ style = "capsule"
 et dans main.toml `[topbar] style = "pills"`. Le thème `dusk` va avec ;
 `arch-classic` aussi (sa barre `capsule` vient alors de `[prompt]`).
 
+Dans les styles translucides,
+Aether retire aussi la bordure de 1 px et l'ombre que Windows dessine autour
+de la fenêtre : les panneaux flottent directement sur le fond d'écran.
+
 Sans éditer de fichier : **Ctrl+Shift+A** ouvre le menu Apparence (style des
 fenêtres, opacité, effet, barre du haut, ligne de commande) et
 **Ctrl+Alt+↑ / ↓** rend les fenêtres plus opaques / plus transparentes. Le
 pourcentage est affiché dans la barre d'état (cliquer dessus ouvre le menu).
 Ces réglages sont écrits dans appearance.toml et main.toml.
 
-Avec `effect = "mica"`, Windows dessine sa propre matière derrière les
-fenêtres : le fond d'écran ne se voit pas net. Pour le voir comme sur une
+Avec `effect = "mica"`, Windows dessine un fond **opaque** teinté derrière
+les fenêtres : aucune transparence ne se voit. Régler l'opacité depuis Aether
+(Ctrl+Alt+↓ ou le menu Apparence) quitte donc Mica pour « aucun » et le dit.
+Acrylique et flou demandent « Effets de transparence » activé dans
+Paramètres Windows › Personnalisation › Couleurs. Pour le voir comme sur une
 capture de bureau en tuiles, mettez `effect = "none"`.
 
 Mica nécessite Windows 11 ; Acrylic/Blur fonctionnent aussi sous Windows 10.
