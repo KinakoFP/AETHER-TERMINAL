@@ -301,8 +301,11 @@ pub enum FocusStyle {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Window {
-    pub opacity: f32,
-    pub effect: WindowEffect,
+    /// Opacité du fond des panneaux. Absente : celle du thème, sinon 0.92.
+    /// Présente : elle passe avant celle du thème.
+    pub opacity: Option<f32>,
+    /// Effet de fond Windows. Absent : celui du thème, sinon Mica.
+    pub effect: Option<WindowEffect>,
     pub padding: u32,
     pub radius: u32,
     pub border_width: u32,
@@ -321,8 +324,8 @@ pub struct Window {
 impl Default for Window {
     fn default() -> Self {
         Self {
-            opacity: 0.92,
-            effect: WindowEffect::Mica,
+            opacity: None,
+            effect: None,
             padding: 10,
             radius: 10,
             border_width: 1,
@@ -523,4 +526,27 @@ pub struct Config {
     pub profiles: ProfilesFile,
     pub plugins: PluginsFile,
     pub themes: BTreeMap<String, Theme>,
+}
+
+/// Opacité quand ni appearance.toml ni le thème n'en fixent une.
+pub const DEFAULT_OPACITY: f32 = 0.92;
+
+impl Config {
+    /// Opacité effective : appearance.toml, sinon le thème actif, sinon 0.92.
+    pub fn window_opacity(&self) -> f32 {
+        self.appearance
+            .window
+            .opacity
+            .or_else(|| self.themes.get(&self.appearance.theme).and_then(|t| t.window.opacity))
+            .unwrap_or(DEFAULT_OPACITY)
+    }
+
+    /// Effet de fenêtre effectif : appearance.toml, sinon le thème actif, sinon Mica.
+    pub fn window_effect(&self) -> WindowEffect {
+        self.appearance
+            .window
+            .effect
+            .or_else(|| self.themes.get(&self.appearance.theme).and_then(|t| t.window.effect))
+            .unwrap_or(WindowEffect::Mica)
+    }
 }

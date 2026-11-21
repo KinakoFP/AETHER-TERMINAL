@@ -47,6 +47,9 @@ export const ACTION_IDS = [
   "window.toggle-fullscreen",
   "profile.menu",
   "theme.menu",
+  "appearance.menu",
+  "window.opacity.increase",
+  "window.opacity.decrease",
   "studio.open",
   "config.errors",
 ] as const;

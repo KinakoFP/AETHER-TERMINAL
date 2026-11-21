@@ -220,24 +220,37 @@ body.resizing-row, body.resizing-row * { cursor: row-resize !important; }
 
 .bar-group { display: contents; }
 #bar-clock { display: none; }
-:root[data-topbar="pills"] #topbar { background: none; border: 0; padding: 0; gap: var(--gap); height: 36px; }
+:root[data-topbar="pills"] #topbar {
+  background: none; border: 0; padding: 0; gap: var(--gap); height: 36px;
+  margin: max(var(--gap), 6px) max(var(--gap), 6px) 0;
+}
 :root[data-topbar="pills"] .bar-group {
-  display: flex; align-items: center; gap: 4px; height: 34px; padding: 0 6px 0 10px;
+  display: flex; align-items: center; gap: 2px; height: 34px; padding: 0 5px 0 10px;
   border-radius: 17px; background: var(--pane-bg);
-  border: var(--border-width) solid color-mix(in srgb, var(--text) 16%, transparent);
+  border: var(--border-width) solid color-mix(in srgb, var(--text) 14%, transparent);
 }
-:root[data-topbar="pills"] .bar-group.right { padding: 0 0 0 12px; overflow: hidden; }
-:root[data-topbar="pills"] #bar-clock { display: inline; font-weight: 600; padding: 0 6px; white-space: nowrap; }
-:root[data-topbar="pills"] .tab { height: 26px; border-radius: 13px; padding: 0 4px 0 4px; border-color: transparent; }
-:root[data-topbar="pills"] .tab-dot { display: none; }
-:root[data-topbar="pills"] .tab-num {
-  display: grid; place-items: center; width: 20px; height: 20px; border-radius: 10px;
-  font-weight: 600; font-size: 12px; color: var(--muted);
-}
-:root[data-topbar="pills"] .tab.active .tab-num { background: var(--accent); color: var(--bg-solid); }
-:root[data-topbar="pills"] .tab:not(.active) .tab-title { display: none; }
-:root[data-topbar="pills"] .tab.active { background: var(--accent-soft); border-color: transparent; padding-right: 6px; }
-:root[data-topbar="pills"] .wc { width: 38px; }
+:root[data-topbar="pills"] .bar-group.right { padding: 0 4px 0 14px; gap: 14px; overflow: hidden; }
+:root[data-topbar="pills"] .brand { margin-right: 2px; }
+/* Comme sur un bureau en tuiles : seulement les numéros, sans +, ni titres, ni croix. */
+:root[data-topbar="pills"] #btn-new-tab,
+:root[data-topbar="pills"] #btn-profiles,
+:root[data-topbar="pills"] .tab-dot,
+:root[data-topbar="pills"] .tab-title,
+:root[data-topbar="pills"] .tab-count,
+:root[data-topbar="pills"] .tab-close { display: none; }
+:root[data-topbar="pills"] #tabs { gap: 2px; }
+:root[data-topbar="pills"] .tab { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 14px; justify-content: center; background: none; }
+:root[data-topbar="pills"] .tab:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
+:root[data-topbar="pills"] .tab-num { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 12px; font-weight: 600; font-size: 13px; color: var(--text); }
+:root[data-topbar="pills"] .tab.active { background: none; }
+:root[data-topbar="pills"] .tab.active .tab-num { background: color-mix(in srgb, var(--bg-solid) 75%, transparent); color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+:root[data-topbar="pills"] .tab.exited .tab-num { color: var(--danger); }
+:root[data-topbar="pills"] #active-profile { color: var(--muted); padding: 0; }
+:root[data-topbar="pills"] #bar-clock { display: inline; font-weight: 600; white-space: nowrap; }
+:root[data-topbar="pills"] #btn-palette { height: 26px; min-width: 26px; border-radius: 13px; }
+:root[data-topbar="pills"] .window-controls { margin-left: 0; gap: 2px; align-self: center; }
+:root[data-topbar="pills"] .wc { width: 26px; height: 26px; border-radius: 13px; }
+:root[data-topbar="pills"] .wc.close:hover { background: #c42b1c; }
 .tab-num { display: none; }
 .term-host .xterm { height: 100%; }
 .term-host .xterm-viewport { background: transparent !important; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }

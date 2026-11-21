@@ -39,13 +39,17 @@ focus = "accent"
 inactive_dim = 0
 # Crochets aux coins du panneau actif (toujours présents avec style = "brackets").
 corner_marks = false
-# Opacité du fond des panneaux (0.05 à 1.0). 1.0 = opaque.
-opacity = 0.92
+# Opacité du fond des panneaux (0.05 à 1.0). 1.0 = opaque. Fixée ici, elle
+# passe avant celle du thème ; sans cette ligne, c'est celle du thème.
+# Réglable aussi dans Aether : Ctrl+Alt+↑ / ↓, ou Ctrl+Shift+A (menu Apparence).
+# opacity = 0.92
 # Opacité du fond entre les panneaux (0 à 1). Sans cette ligne : 0 pour les
 # styles translucides (le fond d'écran se voit dans les espaces), sinon `opacity`.
 # frame_opacity = 0
-# Effet de fond Windows : "none", "mica", "acrylic" ou "blur".
-effect = "mica"
+# Effet de fond Windows : "none" (le fond d'écran se voit net à travers),
+# "mica", "acrylic" ou "blur" (flouté). Fixé ici, il passe avant celui du
+# thème ; sans cette ligne, c'est celui du thème (Mica par défaut).
+# effect = "none"
 # Marge intérieure des panneaux, en pixels.
 padding = 10
 # Rayon des coins, en pixels.

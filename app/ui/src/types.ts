@@ -106,8 +106,10 @@ export interface Config {
     font: { family: string; size: number; line_height: number; weight: string; weight_bold: string };
     cursor: { style: "block" | "bar" | "underline"; blink: boolean };
     window: {
-      opacity: number;
-      effect: string;
+      /** null : celle du thème. */
+      opacity: number | null;
+      /** null : celui du thème. */
+      effect: WindowEffect | null;
       padding: number;
       radius: number;
       border_width: number;

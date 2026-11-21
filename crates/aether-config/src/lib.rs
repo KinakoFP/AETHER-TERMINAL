@@ -48,6 +48,23 @@ mod tests {
     }
 
     #[test]
+    fn appearance_wins_over_theme_for_opacity_and_effect() {
+        let mut cfg = builtin();
+        cfg.appearance.theme = "arch-classic".into(); // le thème fixe 1.0 et "none"
+        cfg.appearance.window.opacity = None;
+        cfg.appearance.window.effect = None;
+        assert_eq!(cfg.window_opacity(), 1.0);
+        assert_eq!(cfg.window_effect(), WindowEffect::None);
+        cfg.appearance.window.opacity = Some(0.35);
+        cfg.appearance.window.effect = Some(WindowEffect::Acrylic);
+        assert_eq!(cfg.window_opacity(), 0.35);
+        assert_eq!(cfg.window_effect(), WindowEffect::Acrylic);
+        cfg.appearance.theme = "catppuccin-mocha".into(); // le thème ne fixe rien
+        cfg.appearance.window.opacity = None;
+        assert_eq!(cfg.window_opacity(), DEFAULT_OPACITY);
+    }
+
+    #[test]
     fn defaults_load_cleanly() {
         let (_d, paths) = fresh();
         let cfg = load(&paths).expect("la configuration par défaut doit être valide");

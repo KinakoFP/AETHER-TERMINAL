@@ -50,5 +50,9 @@
 "ctrl+shift+k" = "terminal.clear"
 "ctrl+," = "config.open"
 "ctrl+shift+e" = "studio.open"
+# Apparence : style des fenêtres, transparence, effet, barres.
+"ctrl+shift+a" = "appearance.menu"
+"ctrl+alt+up" = "window.opacity.increase"
+"ctrl+alt+down" = "window.opacity.decrease"
 "ctrl+shift+r" = "config.reload"
 "f11" = "window.toggle-fullscreen"

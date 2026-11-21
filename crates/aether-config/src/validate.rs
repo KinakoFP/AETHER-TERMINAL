@@ -73,7 +73,9 @@ pub(crate) fn validate(c: &Config, errors: &mut Vec<ConfigError>) {
             errors.push(ConfigError::new(f, format!("{k} = \"{w}\" : attendu normal, bold ou 100…900")));
         }
     }
-    range(errors, f, "window.opacity", a.window.opacity, 0.05, 1.0);
+    if let Some(o) = a.window.opacity {
+        range(errors, f, "window.opacity", o, 0.05, 1.0);
+    }
     range(errors, f, "window.inactive_dim", a.window.inactive_dim, 0.0, 0.8);
     if let Some(o) = a.window.frame_opacity {
         range(errors, f, "window.frame_opacity", o, 0.0, 1.0);

@@ -46,13 +46,20 @@ export function xtermTheme(t: Theme): ITheme {
   };
 }
 
+export const DEFAULT_OPACITY = 0.92;
+
+/** Opacité effective : appearance.toml, sinon le thème, sinon 0.92. */
+export function effectiveOpacity(config: Config, theme?: Theme): number {
+  return config.appearance.window.opacity ?? theme?.window?.opacity ?? DEFAULT_OPACITY;
+}
+
 export function applyAppearance(config: Config, override?: Theme): Theme {
   const theme = override ?? config.themes[config.appearance.theme] ?? Object.values(config.themes)[0];
   const ui = theme.ui;
   const a = config.appearance;
   const accent = a.accent || ui.accent;
-  // Le thème peut imposer son opacité ([window] du thème).
-  const w = { ...a.window, opacity: theme.window?.opacity ?? a.window.opacity };
+  // appearance.toml d'abord, puis le thème, puis 0.92 (même règle que le backend).
+  const w = { ...a.window, opacity: effectiveOpacity(config, theme) };
   const root = document.documentElement;
   const vars: Record<string, string> = {
     "--bg": rgba(ui.background, w.opacity),

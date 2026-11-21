@@ -297,7 +297,7 @@ export class Studio {
     if (this.section === "fond") {
       items.push(this.colorRow("terminal.background", "Couleur du fond"));
       items.push(this.colorRow("terminal.foreground", "Couleur du texte", "texte courant"));
-      const opacity = d.window.opacity ?? cfg.appearance.window.opacity;
+      const opacity = d.window.opacity ?? cfg.appearance.window.opacity ?? 0.92;
       items.push(this.range("Opacité du fond", 0.05, 1, 0.01, opacity, (v) => `${Math.round(v * 100)} %`, (v) => (d.window.opacity = v)));
       items.push(this.pills("Effet de fenêtre (Windows)", EFFECTS, d.window.effect, (v) => (d.window.effect = v)));
       items.push(h("p", { class: "studio-note" }, "Mica et Acrylic floutent le bureau derrière la fenêtre ; l'intensité du flou est fixée par Windows."));
@@ -498,7 +498,7 @@ export class Studio {
     }));
     lines.push(h("div", { class: "pgap" }), palette);
 
-    const opacity = d.window.opacity ?? this.host.config().appearance.window.opacity;
+    const opacity = d.window.opacity ?? this.host.config().appearance.window.opacity ?? 0.92;
     const n = Number.parseInt(t.background.slice(1, 7), 16);
     this.preview.style.background = `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${opacity})`;
     this.preview.style.color = fgc;

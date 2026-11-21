@@ -39,6 +39,9 @@ pub struct AppState {
     current: RwLock<Snapshot>,
     errors: RwLock<Vec<ConfigError>>,
     fingerprint: std::sync::Mutex<u64>,
+    /// Fichiers déjà sauvegardés pendant cette session (réglages d'apparence
+    /// changés depuis l'interface : une sauvegarde par fichier, pas à chaque cran).
+    backed_up: std::sync::Mutex<std::collections::HashSet<String>>,
 }
 
 /// Empreinte du contenu de tous les fichiers .toml de config/ et themes/.
@@ -161,9 +164,8 @@ fn apply_window_effect(app: &AppHandle) {
     let effect = {
         let state = app.state::<AppState>();
         let snap = state.current.read().unwrap();
-        let cfg = &snap.config;
-        // Le thème peut imposer son effet ([window] effect = …).
-        cfg.themes.get(&cfg.appearance.theme).and_then(|t| t.window.effect).unwrap_or(cfg.appearance.window.effect)
+        // appearance.toml d'abord, puis le thème, puis Mica.
+        snap.config.window_effect()
     };
     let effects = match effect {
         WindowEffect::None => None,
@@ -329,6 +331,41 @@ fn set_theme(app: AppHandle, state: State<'_, AppState>, theme: String) -> Resul
     Ok(backup.map(|p| p.display().to_string()))
 }
 
+/// Réglage d'apparence changé depuis l'interface (menu Apparence, Ctrl+Alt+↑/↓).
+/// Seules les clés listées ici sont modifiables, avec des valeurs vérifiées.
+#[tauri::command]
+fn set_appearance(app: AppHandle, state: State<'_, AppState>, key: String, value: serde_json::Value) -> Result<(), String> {
+    const WINDOW_STYLES: &[&str] = &["solid", "glass", "brackets", "neon", "frost", "outline"];
+    const EFFECTS: &[&str] = &["none", "mica", "acrylic", "blur"];
+    let text = |allowed: &[&str]| -> Result<toml_edit::Value, String> {
+        match value.as_str() {
+            Some(v) if allowed.contains(&v) => Ok(v.into()),
+            _ => Err(format!("{key} : valeur refusée ({value})")),
+        }
+    };
+    let prompt_styles: Vec<String> = aether_config::PromptStyle::ALL
+        .iter()
+        .filter_map(|s| serde_json::to_value(s).ok().and_then(|v| v.as_str().map(String::from)))
+        .collect();
+    let prompt_refs: Vec<&str> = prompt_styles.iter().map(String::as_str).collect();
+    let (file, path, v): (&str, &[&str], toml_edit::Value) = match key.as_str() {
+        "window.opacity" => {
+            let o = value.as_f64().filter(|o| (0.05..=1.0).contains(o)).ok_or("opacité attendue entre 0.05 et 1")?;
+            ("appearance.toml", &["window", "opacity"], ((o * 100.0).round() / 100.0).into())
+        }
+        "window.style" => ("appearance.toml", &["window", "style"], text(WINDOW_STYLES)?),
+        "window.effect" => ("appearance.toml", &["window", "effect"], text(EFFECTS)?),
+        "prompt.style" => ("appearance.toml", &["prompt", "style"], text(&prompt_refs)?),
+        "topbar.style" => ("main.toml", &["topbar", "style"], text(&["tabs", "pills"])?),
+        "topbar.enabled" => ("main.toml", &["topbar", "enabled"], value.as_bool().ok_or("booléen attendu")?.into()),
+        _ => return Err(format!("réglage inconnu : {key}")),
+    };
+    let first = state.backed_up.lock().unwrap().insert(file.to_string());
+    edit::set_value(&state.paths, file, path, v, first).map_err(|e| e.to_string())?;
+    reload_and_notify(&app);
+    Ok(())
+}
+
 /// Aperçu exact du prompt d'un thème (brouillon du Studio), en séquences ANSI.
 #[tauri::command]
 fn preview_prompt(theme: aether_config::Theme, columns: Option<usize>, failed: Option<bool>) -> String {
@@ -454,6 +491,7 @@ pub fn run() {
         current: RwLock::new(Snapshot { config: aether_config::builtin(), profiles: vec![], default_profile: None }),
         errors: RwLock::new(errors),
         fingerprint: std::sync::Mutex::new(0),
+        backed_up: std::sync::Mutex::new(std::collections::HashSet::new()),
     };
     *state.fingerprint.lock().unwrap() = fingerprint(&state.paths);
     *state.current.write().unwrap() = state.snapshot_for(config);
@@ -479,6 +517,7 @@ pub fn run() {
             resize_session,
             kill_session,
             set_theme,
+            set_appearance,
             preview_prompt,
             save_theme,
             open_config_dir,

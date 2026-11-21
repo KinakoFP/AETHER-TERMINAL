@@ -7,7 +7,7 @@ import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebglAddon } from "@xterm/addon-webgl";
 import * as ipc from "./ipc";
 import { parseOsc133, parseOsc7, parseOsc9 } from "./osc";
-import { xtermTheme } from "./theme";
+import { effectiveOpacity, xtermTheme } from "./theme";
 import type { Config, Profile, Theme } from "./types";
 import { h } from "./ui";
 
@@ -242,7 +242,7 @@ export class TerminalPane {
     // Thème propre au profil : le fond du panneau suit ce thème.
     if (this.profile?.theme && cfg.themes[this.profile.theme]) {
       const bg = t.terminal.background;
-      const a = cfg.appearance.window.opacity;
+      const a = effectiveOpacity(cfg, t);
       const n = Number.parseInt(bg.slice(1, 7), 16);
       this.el.style.setProperty("--pane-bg", `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`);
     } else {
