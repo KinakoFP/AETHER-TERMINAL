@@ -10,12 +10,280 @@ use aether_config::Theme;
 use std::hash::{Hash, Hasher};
 
 /// Ce dont le script a besoin hors du thème.
+#[derive(Default)]
 pub struct InitOptions {
     /// Chemin absolu de `aether-prompt`.
     pub bin: String,
     /// Chemin de `aefetch` si le plugin est activé au démarrage.
     pub fetch: Option<String>,
+    /// Plugins à brancher dans le shell.
+    pub plugins: PluginInit,
 }
+
+/// Plugins activés dans plugins.toml, avec le chemin de leur binaire.
+#[derive(Default)]
+pub struct PluginInit {
+    /// `aejump` et le nom de la commande de saut (`j`).
+    pub jump: Option<(String, String)>,
+    /// `aefind` et ses raccourcis (fichiers, historique, dossiers), `""` = aucun.
+    pub find: Option<(String, [String; 3])>,
+    /// `aefiles`.
+    pub files: Option<String>,
+    /// Autosuggestion, avec la couleur du texte suggéré.
+    pub suggest: Option<String>,
+}
+
+/// `ctrl+t` / `alt+c` dans la notation de chaque shell.
+fn chord(shell: Shell, c: &str) -> Option<String> {
+    let (m, k) = c.split_once('+')?;
+    Some(match (shell, m) {
+        (Shell::Pwsh, "ctrl") => format!("Ctrl+{k}"),
+        (Shell::Pwsh, "alt") => format!("Alt+{k}"),
+        (Shell::Bash, "ctrl") => format!("\\C-{k}"),
+        (Shell::Bash, "alt") => format!("\\e{k}"),
+        (Shell::Zsh, "ctrl") => format!("^{}", k.to_ascii_uppercase()),
+        (Shell::Zsh, "alt") => format!("^[{k}"),
+        (Shell::Fish, "ctrl") => format!("\\c{k}"),
+        (Shell::Fish, "alt") => format!("\\e{k}"),
+        _ => return None,
+    })
+}
+
+fn shell_path(p: &str, shell: Shell) -> String {
+    if shell == Shell::Bash && cfg!(windows) {
+        sh_quote(&to_msys_path(p))
+    } else if shell == Shell::Pwsh {
+        ps_quote(p)
+    } else {
+        sh_quote(p)
+    }
+}
+
+/// Fonctions et raccourcis des plugins pour un shell.
+pub fn plugins(shell: Shell, p: &PluginInit) -> String {
+    let mut out = String::new();
+    let q = |path: &str| shell_path(path, shell);
+    match shell {
+        Shell::Pwsh => {
+            if p.jump.is_some() || p.find.is_some() || p.files.is_some() {
+                out.push_str(PWSH_PLUGIN_HELPER);
+            }
+            if let Some((bin, cmd)) = &p.jump {
+                out.push_str(&format!(
+                    "function global:{cmd} {{ $p = __AetherPlugin {b} (@('query') + $args); if ($p) {{ Set-Location -LiteralPath $p }} }}\n\
+                     function global:{cmd}i {{ $p = __AetherPlugin {b} (@('pick') + $args); if ($p) {{ Set-Location -LiteralPath $p }} }}\n",
+                    b = q(bin)
+                ));
+            }
+            if let Some(f) = &p.files {
+                out.push_str(&format!("function global:aefiles {{ $d = __AetherPlugin {} $args; if ($d) {{ Set-Location -LiteralPath $d }} }}\n", q(f)));
+            }
+            if let Some((bin, keys)) = &p.find {
+                out.push_str("if (Get-Module -Name PSReadLine) {\n");
+                let bodies = [PWSH_FIND_FILES, PWSH_FIND_HISTORY, PWSH_FIND_DIRS];
+                let names = ["AetherFindFiles", "AetherFindHistory", "AetherFindDirs"];
+                for i in 0..3 {
+                    if let Some(k) = chord(shell, &keys[i]) {
+                        out.push_str(&format!(
+                            "  Set-PSReadLineKeyHandler -Chord '{k}' -BriefDescription {} -ScriptBlock {{\n{}  }}\n",
+                            names[i],
+                            bodies[i].replace("{FIND}", &q(bin))
+                        ));
+                    }
+                }
+                out.push_str("}\n");
+            }
+            if let Some(color) = &p.suggest {
+                out.push_str(&format!(
+                    "if (Get-Module -Name PSReadLine) {{\n  try {{ Set-PSReadLineOption -PredictionSource History -PredictionViewStyle InlineView -ErrorAction Stop }} catch {{}}\n  try {{ Set-PSReadLineOption -Colors @{{ InlinePrediction = \"$([char]27)[{}m\" }} -ErrorAction Stop }} catch {{}}\n}}\n",
+                    esc_seq(color)
+                ));
+            }
+        }
+        Shell::Bash => {
+            if let Some((bin, cmd)) = &p.jump {
+                out.push_str(&format!(
+                    "__aether_jump={b}\n{cmd}() {{ local p; p=\"$(\"$__aether_jump\" query \"$@\")\" && [ -n \"$p\" ] && cd -- \"$p\"; }}\n{cmd}i() {{ local p; p=\"$(\"$__aether_jump\" pick \"$@\")\" && [ -n \"$p\" ] && cd -- \"$p\"; }}\n",
+                    b = q(bin)
+                ));
+            }
+            if let Some(f) = &p.files {
+                out.push_str(&format!("__aether_files={}\naefiles() {{ local d; d=\"$(\"$__aether_files\" \"$@\")\" && [ -n \"$d\" ] && cd -- \"$d\"; }}\n", q(f)));
+            }
+            if let Some((bin, keys)) = &p.find {
+                out.push_str(&format!("__aether_find={}\n{BASH_FIND}", q(bin)));
+                let funcs = ["__aether_find_files", "__aether_find_history", "__aether_find_dirs"];
+                for i in 0..3 {
+                    if let Some(k) = chord(shell, &keys[i]) {
+                        out.push_str(&format!("bind -x '\"{k}\": {}'\n", funcs[i]));
+                    }
+                }
+            }
+            if p.suggest.is_some() {
+                out.push_str("# aesuggest : Bash n'affiche pas de suggestion grisée (utilisez PowerShell, Zsh ou Fish).\n");
+            }
+        }
+        Shell::Zsh => {
+            if let Some((bin, cmd)) = &p.jump {
+                out.push_str(&format!(
+                    "typeset -g __aether_jump={b}\n{cmd}() {{ local p; p=\"$(\"$__aether_jump\" query \"$@\")\" && [[ -n $p ]] && cd -- \"$p\"; }}\n{cmd}i() {{ local p; p=\"$(\"$__aether_jump\" pick \"$@\")\" && [[ -n $p ]] && cd -- \"$p\"; }}\n",
+                    b = q(bin)
+                ));
+            }
+            if let Some(f) = &p.files {
+                out.push_str(&format!("typeset -g __aether_files={}\naefiles() {{ local d; d=\"$(\"$__aether_files\" \"$@\")\" && [[ -n $d ]] && cd -- \"$d\"; }}\n", q(f)));
+            }
+            if let Some((bin, keys)) = &p.find {
+                out.push_str(&format!("typeset -g __aether_find={}\n{ZSH_FIND}", q(bin)));
+                let funcs = ["__aether_find_files", "__aether_find_history", "__aether_find_dirs"];
+                for i in 0..3 {
+                    if let Some(k) = chord(shell, &keys[i]) {
+                        out.push_str(&format!("bindkey '{k}' {}\n", funcs[i]));
+                    }
+                }
+            }
+            if let Some(color) = &p.suggest {
+                out.push_str(&ZSH_SUGGEST.replace("{COLOR}", color));
+            }
+        }
+        Shell::Fish => {
+            if let Some((bin, cmd)) = &p.jump {
+                out.push_str(&format!(
+                    "set -g __aether_jump {b}\nfunction {cmd}; set -l p ($__aether_jump query $argv); and test -n \"$p\"; and cd -- $p; end\nfunction {cmd}i; set -l p ($__aether_jump pick $argv); and test -n \"$p\"; and cd -- $p; end\n",
+                    b = q(bin)
+                ));
+            }
+            if let Some(f) = &p.files {
+                out.push_str(&format!("set -g __aether_files {}\nfunction aefiles; set -l d ($__aether_files $argv); and test -n \"$d\"; and cd -- $d; end\n", q(f)));
+            }
+            if let Some((bin, keys)) = &p.find {
+                out.push_str(&format!("set -g __aether_find {}\n{FISH_FIND}", q(bin)));
+                let funcs = ["__aether_find_files", "__aether_find_history", "__aether_find_dirs"];
+                for i in 0..3 {
+                    if let Some(k) = chord(shell, &keys[i]) {
+                        out.push_str(&format!("bind {k} {}\n", funcs[i]));
+                    }
+                }
+            }
+            if let Some(color) = &p.suggest {
+                out.push_str(&format!("set -g fish_color_autosuggestion {}\n", color.trim_start_matches('#')));
+            }
+        }
+        Shell::Plain => {}
+    }
+    out
+}
+
+const PWSH_PLUGIN_HELPER: &str = r#"function global:__AetherPlugin([string]$Exe, [string[]]$ArgList) {
+  $previous = [Console]::OutputEncoding
+  try {
+    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+    $out = & $Exe @ArgList
+    if ($LASTEXITCODE -ne 0) { return '' }
+    return ($out -join "`n")
+  } finally {
+    [Console]::OutputEncoding = $previous
+  }
+}
+"#;
+
+const PWSH_FIND_FILES: &str = r#"    $p = __AetherPlugin {FIND} @('files')
+    if ($p) {
+      if ($p -match "[\s'``$]") { $p = "'" + ($p -replace "'", "''") + "'" }
+      [Microsoft.PowerShell.PSConsoleReadLine]::Insert($p)
+    }
+    [Microsoft.PowerShell.PSConsoleReadLine]::InvokePrompt()
+"#;
+
+const PWSH_FIND_HISTORY: &str = r#"    $line = $null
+    $cursor = $null
+    [Microsoft.PowerShell.PSConsoleReadLine]::GetBufferState([ref]$line, [ref]$cursor)
+    $c = __AetherPlugin {FIND} @('history', '--shell', 'pwsh', '--query', "$line")
+    if ($c) {
+      [Microsoft.PowerShell.PSConsoleReadLine]::RevertLine()
+      [Microsoft.PowerShell.PSConsoleReadLine]::Insert($c)
+    }
+    [Microsoft.PowerShell.PSConsoleReadLine]::InvokePrompt()
+"#;
+
+const PWSH_FIND_DIRS: &str = r#"    $d = __AetherPlugin {FIND} @('dirs')
+    if ($d) {
+      Set-Location -LiteralPath $d
+      [Microsoft.PowerShell.PSConsoleReadLine]::RevertLine()
+    }
+    [Microsoft.PowerShell.PSConsoleReadLine]::InvokePrompt()
+"#;
+
+const BASH_FIND: &str = r#"__aether_find_files() {
+  local p
+  p="$("$__aether_find" files)" || return
+  p=$(printf '%q' "$p")
+  READLINE_LINE="${READLINE_LINE:0:$READLINE_POINT}$p${READLINE_LINE:$READLINE_POINT}"
+  READLINE_POINT=$((READLINE_POINT + ${#p}))
+}
+__aether_find_history() {
+  local c
+  c="$(HISTTIMEFORMAT= builtin history | sed -E 's/^ *[0-9]+\*? *//' | "$__aether_find" history --stdin --reverse --query "$READLINE_LINE")" || return
+  READLINE_LINE=$c
+  READLINE_POINT=${#c}
+}
+__aether_find_dirs() {
+  local d
+  d="$("$__aether_find" dirs)" && [ -n "$d" ] && cd -- "$d"
+}
+"#;
+
+const ZSH_FIND: &str = r#"__aether_find_files() {
+  local p
+  p="$("$__aether_find" files </dev/tty)"
+  [[ -n $p ]] && LBUFFER+="${(q)p}"
+  zle reset-prompt
+}
+__aether_find_history() {
+  local c
+  c="$(fc -rln 1 | "$__aether_find" history --stdin --query "$BUFFER")"
+  [[ -n $c ]] && { BUFFER=$c; CURSOR=$#BUFFER; }
+  zle reset-prompt
+}
+__aether_find_dirs() {
+  local d
+  d="$("$__aether_find" dirs </dev/tty)"
+  if [[ -n $d ]]; then
+    cd -- "$d"
+    (( ${+functions[__aether_render]} )) && __aether_render 0
+  fi
+  zle reset-prompt
+}
+zle -N __aether_find_files
+zle -N __aether_find_history
+zle -N __aether_find_dirs
+"#;
+
+const ZSH_SUGGEST: &str = r#"if (( ! ${+functions[_zsh_autosuggest_start]} )); then
+  for __aether_f in     /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh     /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh     /opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh     /usr/local/share/zsh-autosuggestions/zsh-autosuggestions.zsh; do
+    [[ -r $__aether_f ]] && source $__aether_f && break
+  done
+  unset __aether_f
+fi
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg={COLOR}'
+"#;
+
+const FISH_FIND: &str = r#"function __aether_find_files
+    set -l p ($__aether_find files)
+    and commandline -i -- (string escape -- $p)
+    commandline -f repaint
+end
+function __aether_find_history
+    set -l c (history | $__aether_find history --stdin --query (commandline))
+    and commandline -r -- $c
+    commandline -f repaint
+end
+function __aether_find_dirs
+    set -l d ($__aether_find dirs)
+    and cd -- $d
+    commandline -f repaint
+end
+"#;
 
 fn esc_seq(hex: &str) -> String {
     rgb(hex).map(|(r, g, b)| format!("38;2;{r};{g};{b}")).unwrap_or_else(|| "0".into())
@@ -138,6 +406,16 @@ fn ps_quote(s: &str) -> String {
 }
 
 pub fn init(shell: Shell, opts: &InitOptions) -> String {
+    let mut script = base_init(shell, opts);
+    let extra = plugins(shell, &opts.plugins);
+    if !extra.is_empty() {
+        script.push_str("\n# Plugins d'Aether (plugins.toml)\n");
+        script.push_str(&extra);
+    }
+    script
+}
+
+fn base_init(shell: Shell, opts: &InitOptions) -> String {
     match shell {
         Shell::Pwsh => PWSH
             .replace("{BIN}", &ps_quote(&opts.bin))
@@ -352,14 +630,41 @@ mod tests {
 
     #[test]
     fn init_scripts_embed_paths_safely() {
-        let opts = InitOptions { bin: "C:\\Program Files\\Aether\\aether-prompt.exe".into(), fetch: None };
+        let opts = InitOptions { bin: "C:\\Program Files\\Aether\\aether-prompt.exe".into(), fetch: None, ..Default::default() };
         let p = init(Shell::Pwsh, &opts);
         assert!(p.contains("$global:__AetherBin = 'C:\\Program Files\\Aether\\aether-prompt.exe'"));
         assert!(!p.contains("{FETCH}"));
-        let opts = InitOptions { bin: "/opt/it's/aether-prompt".into(), fetch: Some("/opt/aefetch".into()) };
+        let opts = InitOptions { bin: "/opt/it's/aether-prompt".into(), fetch: Some("/opt/aefetch".into()), ..Default::default() };
         let z = init(Shell::Zsh, &opts);
         assert!(z.contains("__aether_bin='/opt/it'\\''s/aether-prompt'"), "{z}");
         assert!(z.trim_end().ends_with("'/opt/aefetch'"));
+    }
+
+    #[test]
+    fn plugin_hooks_per_shell() {
+        let p = PluginInit {
+            jump: Some(("/opt/aejump".into(), "j".into())),
+            find: Some(("/opt/aefind".into(), ["ctrl+t".into(), "ctrl+r".into(), "".into()])),
+            files: Some("/opt/aefiles".into()),
+            suggest: Some("#6c7086".into()),
+        };
+        let pw = plugins(Shell::Pwsh, &p);
+        assert!(pw.contains("function global:j { $p = __AetherPlugin '/opt/aejump' (@('query') + $args)"), "{pw}");
+        assert!(pw.contains("function global:ji "));
+        assert!(pw.contains("-Chord 'Ctrl+t'") && pw.contains("-Chord 'Ctrl+r'"));
+        assert!(!pw.contains("AetherFindDirs"), "raccourci vide = pas de raccourci");
+        assert!(pw.contains("PredictionSource History"));
+        assert!(pw.contains("function global:aefiles"));
+        let b = plugins(Shell::Bash, &p);
+        assert!(b.contains("bind -x '\"\\C-t\": __aether_find_files'"), "{b}");
+        assert!(b.contains("j() { local p;"));
+        let z = plugins(Shell::Zsh, &p);
+        assert!(z.contains("bindkey '^R' __aether_find_history"), "{z}");
+        assert!(z.contains("ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=#6c7086'"));
+        let f = plugins(Shell::Fish, &p);
+        assert!(f.contains("bind \\ct __aether_find_files"), "{f}");
+        assert!(f.contains("set -g fish_color_autosuggestion 6c7086"));
+        assert!(plugins(Shell::Pwsh, &PluginInit::default()).is_empty());
     }
 
     #[test]

@@ -48,24 +48,38 @@ fn main() -> std::io::Result<()> {
     let offset = local_offset_minutes() * 60;
     let _screen = FullScreen::enter()?;
     let mut out = std::io::stdout();
+    // Ne redessine que si l'heure ou la taille changent, sans jamais effacer
+    // tout l'écran : l'ancien Clear(All) toutes les 250 ms faisait clignoter.
+    let mut last: Option<(String, u16, u16)> = None;
     loop {
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0) + offset;
         let secs = now.rem_euclid(86_400);
         let text = format!("{:02}:{:02}:{:02}", secs / 3600, (secs % 3600) / 60, secs % 60);
-        let rows = big_text(&text);
         let (cols, lines) = terminal::size()?;
-        let w = visible_width(&rows[0]) as u16;
-        let x = cols.saturating_sub(w) / 2;
-        let y = lines.saturating_sub(7) / 2;
-        queue!(out, terminal::Clear(terminal::ClearType::All))?;
-        for (i, r) in rows.iter().enumerate() {
-            queue!(out, cursor::MoveTo(x, y + i as u16))?;
-            write!(out, "{}", paint_bold(&accent, r))?;
+        let resized = last.as_ref().is_none_or(|(_, c, l)| (*c, *l) != (cols, lines));
+        if resized || last.as_ref().is_none_or(|(t, _, _)| *t != text) {
+            let rows = big_text(&text);
+            let w = visible_width(&rows[0]) as u16;
+            let x = cols.saturating_sub(w) / 2;
+            let y = lines.saturating_sub(7) / 2;
+            // Mise à jour synchronisée (DEC 2026) : le terminal affiche l'image d'un coup.
+            write!(out, "\x1b[?2026h")?;
+            if resized {
+                queue!(out, terminal::Clear(terminal::ClearType::All))?;
+            }
+            for (i, r) in rows.iter().enumerate() {
+                queue!(out, cursor::MoveTo(x, y + i as u16))?;
+                write!(out, "{}", paint_bold(&accent, r))?;
+            }
+            if resized {
+                let hint = "q pour quitter";
+                queue!(out, cursor::MoveTo(cols.saturating_sub(hint.len() as u16) / 2, y + 7))?;
+                write!(out, "{}", paint(&muted, hint))?;
+            }
+            write!(out, "\x1b[?2026l")?;
+            out.flush()?;
+            last = Some((text, cols, lines));
         }
-        let hint = "q pour quitter";
-        queue!(out, cursor::MoveTo(cols.saturating_sub(hint.len() as u16) / 2, y + 7))?;
-        write!(out, "{}", paint(&muted, hint))?;
-        out.flush()?;
         if event::poll(Duration::from_millis(250))? {
             if let Event::Key(k) = event::read()? {
                 if k.kind == KeyEventKind::Press

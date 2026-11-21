@@ -31,8 +31,18 @@ pub struct General {
 
 impl Default for General {
     fn default() -> Self {
-        Self { default_profile: "auto".into(), scrollback: 10_000, confirm_close: true, copy_on_select: false, launch_at_startup: false }
+        Self { default_profile: "auto".into(), scrollback: 10_000, confirm_close: true, copy_on_select: true, launch_at_startup: false }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TopbarStyle {
+    /// Barre d'onglets classique, collée en haut.
+    #[default]
+    Tabs,
+    /// Deux capsules flottantes : onglets numérotés à gauche, infos à droite.
+    Pills,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -40,11 +50,12 @@ impl Default for General {
 pub struct Topbar {
     pub enabled: bool,
     pub show_profile: bool,
+    pub style: TopbarStyle,
 }
 
 impl Default for Topbar {
     fn default() -> Self {
-        Self { enabled: true, show_profile: true }
+        Self { enabled: true, show_profile: true, style: TopbarStyle::Tabs }
     }
 }
 
@@ -86,10 +97,80 @@ impl Default for ShellIntegration {
 
 // ------------------------------------------------------------- plugins.toml
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct PluginsFile {
+    /// Plugins branchés dans le shell (raccourcis, fonctions, autosuggestion).
+    pub enabled: Vec<PluginId>,
     pub startup: StartupPlugins,
+    pub aefind: AefindOptions,
+    pub aejump: AejumpOptions,
+}
+
+impl Default for PluginsFile {
+    fn default() -> Self {
+        Self {
+            enabled: PluginId::ALL.to_vec(),
+            startup: StartupPlugins::default(),
+            aefind: AefindOptions::default(),
+            aejump: AejumpOptions::default(),
+        }
+    }
+}
+
+impl PluginsFile {
+    pub fn has(&self, id: PluginId) -> bool {
+        self.enabled.contains(&id)
+    }
+}
+
+/// Plugins qui s'installent dans le shell. Les autres commandes (aegit,
+/// aepeek, aehelp…) sont toujours disponibles et n'ont rien à brancher.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PluginId {
+    /// `j motif` : aller dans un dossier fréquent.
+    Aejump,
+    /// Raccourcis de recherche floue (fichiers, historique, dossiers).
+    Aefind,
+    /// Suggestion grisée tirée de l'historique.
+    Aesuggest,
+    /// `aefiles` change le dossier du shell en sortant.
+    Aefiles,
+}
+
+impl PluginId {
+    pub const ALL: [PluginId; 4] = [PluginId::Aejump, PluginId::Aefind, PluginId::Aesuggest, PluginId::Aefiles];
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct AefindOptions {
+    /// Insérer un fichier choisi dans la ligne.
+    pub files: String,
+    /// Remplacer la ligne par une commande de l'historique.
+    pub history: String,
+    /// Aller dans un dossier choisi.
+    pub folders: String,
+}
+
+impl Default for AefindOptions {
+    fn default() -> Self {
+        Self { files: "ctrl+t".into(), history: "ctrl+r".into(), folders: "alt+c".into() }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct AejumpOptions {
+    /// Nom de la commande de saut (`j` par défaut ; `<nom>i` pour la liste).
+    pub command: String,
+}
+
+impl Default for AejumpOptions {
+    fn default() -> Self {
+        Self { command: "j".into() }
+    }
 }
 
 /// Plugins intégrés lancés à l'ouverture d'un shell intégré. Seuls des
@@ -110,6 +191,15 @@ pub struct Appearance {
     pub font: Font,
     pub cursor: Cursor,
     pub window: Window,
+    /// Forme de la ligne de commande, indépendante du thème.
+    pub prompt: PromptOverride,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct PromptOverride {
+    /// Absent : la forme choisie par le thème.
+    pub style: Option<crate::theme_ext::PromptStyle>,
 }
 
 impl Default for Appearance {
@@ -120,6 +210,7 @@ impl Default for Appearance {
             font: Font::default(),
             cursor: Cursor::default(),
             window: Window::default(),
+            prompt: PromptOverride::default(),
         }
     }
 }
@@ -176,6 +267,37 @@ pub enum WindowEffect {
     Blur,
 }
 
+/// Façon de présenter les panneaux (fond, bord, coins, focus).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WindowStyle {
+    /// Fond translucide, bord de 1 px, coins presque droits.
+    Glass,
+    /// Bord à peine visible, crochets aux coins du panneau actif.
+    Brackets,
+    /// Panneaux opaques, coins arrondis, ombre (l'apparence d'origine).
+    #[default]
+    Solid,
+    /// Comme glass, panneau actif entouré d'un halo d'accent.
+    Neon,
+    /// Verre clair et flou, grands coins.
+    Frost,
+    /// Presque aucun fond, un simple trait.
+    Outline,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FocusStyle {
+    /// Bord du panneau actif à la couleur d'accent.
+    #[default]
+    Accent,
+    /// Bord d'accent et halo.
+    Glow,
+    /// Aucun repère.
+    None,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Window {
@@ -185,11 +307,32 @@ pub struct Window {
     pub radius: u32,
     pub border_width: u32,
     pub gap: u32,
+    pub style: WindowStyle,
+    pub focus: FocusStyle,
+    /// Assombrit les panneaux inactifs (0 = pas du tout).
+    pub inactive_dim: f32,
+    /// Crochets aux coins du panneau actif (toujours présents en style brackets).
+    pub corner_marks: bool,
+    /// Opacité du fond de la fenêtre, entre les panneaux. Absent : 0 pour les
+    /// styles translucides (le fond d'écran se voit dans les espaces), `opacity` pour solid.
+    pub frame_opacity: Option<f32>,
 }
 
 impl Default for Window {
     fn default() -> Self {
-        Self { opacity: 0.92, effect: WindowEffect::Mica, padding: 10, radius: 10, border_width: 1, gap: 6 }
+        Self {
+            opacity: 0.92,
+            effect: WindowEffect::Mica,
+            padding: 10,
+            radius: 10,
+            border_width: 1,
+            gap: 6,
+            style: WindowStyle::Solid,
+            focus: FocusStyle::Accent,
+            inactive_dim: 0.0,
+            corner_marks: false,
+            frame_opacity: None,
+        }
     }
 }
 

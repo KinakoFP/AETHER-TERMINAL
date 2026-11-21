@@ -8,6 +8,7 @@
   <body>
     <div id="frame">
       <header id="topbar">
+        <div class="bar-group left">
         <div class="brand" title="Aether Terminal">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
             <path d="M5 7l6 5-6 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
@@ -19,8 +20,11 @@
         <button id="btn-profiles" class="icon-btn" title="Choisir un profil" aria-label="Choisir un profil">
           <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg>
         </button>
+        </div>
         <div id="drag-zone" data-tauri-drag-region></div>
+        <div class="bar-group right" data-tauri-drag-region>
         <span id="active-profile" data-tauri-drag-region></span>
+        <span id="bar-clock" data-tauri-drag-region></span>
         <button id="btn-palette" class="icon-btn" title="Palette de commandes" aria-label="Palette de commandes">
           <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" stroke-width="2.2" /><path d="M20 20l-4.5-4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg>
         </button>
@@ -28,6 +32,7 @@
           <button id="btn-min" class="wc" title="Réduire" aria-label="Réduire"><svg viewBox="0 0 10 10" width="10" height="10"><path d="M1 5h8" stroke="currentColor" stroke-width="1.2" /></svg></button>
           <button id="btn-max" class="wc" title="Agrandir" aria-label="Agrandir"><svg viewBox="0 0 10 10" width="10" height="10"><rect x="1.5" y="1.5" width="7" height="7" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.2" /></svg></button>
           <button id="btn-close" class="wc close" title="Fermer" aria-label="Fermer"><svg viewBox="0 0 10 10" width="10" height="10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.2" /></svg></button>
+        </div>
         </div>
       </header>
       <main id="workspace"></main>

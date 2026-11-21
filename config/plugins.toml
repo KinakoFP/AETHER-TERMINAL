@@ -1,14 +1,34 @@
 # Plugins d'Aether.
 #
-# Les plugins sont des commandes fournies avec Aether, utilisables dans
-# n'importe quel shell d'un terminal Aether ; ils prennent les couleurs du
-# thème actif :
+# Commandes fournies avec Aether, utilisables dans n'importe quel shell d'un
+# terminal Aether ; elles prennent les couleurs du thème actif :
 #   aefetch    informations système (façon neofetch)
 #   aecolors   les 16 couleurs du thème
 #   aeclock    grande horloge (q pour quitter)
 #   aesys      moniteur CPU, mémoire, disques (q pour quitter)
 #   aethemes   choisir un thème (aethemes config)
+#   aegit      état git : indexer, valider, pousser (façon lazygit)
+#   aepeek     afficher un fichier en couleurs, lignes modifiées marquées (façon bat)
+#   aehelp     exemples courts pour une commande (façon tldr)
+#
+# Plugins branchés dans le shell (PowerShell, Bash, Zsh, Fish) :
+#   aejump     « j motif » va dans le dossier fréquent qui correspond (façon zoxide)
+#   aefind     recherche floue : fichiers, historique, dossiers (façon fzf)
+#   aesuggest  suggestion grisée tirée de l'historique, → pour accepter
+#   aefiles    explorateur en 3 colonnes ; le shell suit le dossier en sortant
+# Retirez un nom de la liste pour ne plus le charger.
+enabled = ["aejump", "aefind", "aesuggest", "aefiles"]
 
 [startup]
-# Afficher aefetch à l'ouverture de chaque shell intégré (PowerShell).
+# Afficher aefetch à l'ouverture de chaque shell intégré.
 fetch = false
+
+[aefind]
+# Raccourcis : ctrl+lettre ou alt+lettre, "" pour désactiver.
+files = "ctrl+t"
+history = "ctrl+r"
+folders = "alt+c"
+
+[aejump]
+# « j projet » pour sauter, « ji » pour choisir dans la liste.
+command = "j"

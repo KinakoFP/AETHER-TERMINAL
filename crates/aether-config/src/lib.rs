@@ -52,7 +52,7 @@ mod tests {
         let (_d, paths) = fresh();
         let cfg = load(&paths).expect("la configuration par défaut doit être valide");
         assert_eq!(cfg.appearance.theme, "aether");
-        assert_eq!(cfg.themes.len(), 18);
+        assert_eq!(cfg.themes.len(), 20);
         assert!(cfg.keybindings.iter().any(|b| b.keys == "ctrl+shift+t" && b.action == "tab.new"));
         assert!(cfg.keybindings.iter().any(|b| b.keys == "alt+d" && b.action == "pane.split.vertical"));
         assert!(cfg.profiles.auto_detect);

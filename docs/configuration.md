@@ -47,10 +47,11 @@ aux nouveaux panneaux).
 |---|---|---|
 | `general.default_profile` | id de profil ou `"auto"` | `"auto"` |
 | `general.scrollback` | 0 – 1 000 000 lignes | 10000 |
-| `general.confirm_close` | demander avant de fermer un shell actif | true |
-| `general.copy_on_select` | copier la sélection automatiquement | false |
+| `general.confirm_close` | demander avant de fermer un onglet ou la fenêtre si des shells tournent (fermer **un** panneau, Alt+Q, ne demande jamais) | true |
+| `general.copy_on_select` | copier ce qui est surligné à la souris | true |
 | `general.launch_at_startup` | lancer Aether à l'ouverture de session Windows (clé `HKCU\...\Run`) | false |
 | `topbar.enabled` / `topbar.show_profile` | afficher la barre / le profil actif | true |
+| `topbar.style` | `tabs` (barre d'onglets) ou `pills` (capsules flottantes, onglets numérotés, heure) | `tabs` |
 | `statusbar.enabled` | afficher la barre d'état | true |
 | `shell.integration` | charger le moteur de prompt dans PowerShell | true |
 | `statusbar.items` | parmi `profile`, `cwd`, `exit`, `size`, `pid` | 4 premiers |
@@ -67,9 +68,34 @@ aux nouveaux panneaux).
 | `font.weight`, `font.weight_bold` | `normal`, `bold`, `100`…`900` |
 | `cursor.style` | `block`, `bar`, `underline` |
 | `cursor.blink` | true / false |
-| `window.opacity` | 0.3 – 1.0 |
+| `window.style` | `solid` (défaut), `glass`, `brackets`, `neon`, `frost`, `outline` |
+| `window.focus` | repère du panneau actif : `accent`, `glow`, `none` |
+| `window.inactive_dim` | 0 – 0.8 : assombrit les panneaux inactifs |
+| `window.corner_marks` | crochets aux coins du panneau actif |
+| `window.opacity` | 0.05 – 1.0 : fond des panneaux |
+| `window.frame_opacity` | 0 – 1 : fond entre les panneaux (absent : 0 sauf en `solid`) |
 | `window.effect` | `none`, `mica`, `acrylic`, `blur` (Windows) |
-| `window.padding`, `radius`, `border_width`, `gap` | pixels |
+| `window.padding`, `radius`, `border_width`, `gap` | pixels ; `gap` = écart entre panneaux et avec le bord |
+| `prompt.style` | forme de la ligne de commande, quel que soit le thème (absent : celle du thème) |
+
+### Bureau en tuiles
+
+Fenêtres presque transparentes, bord fin et espace entre elles :
+
+```toml
+[window]
+style = "glass"      # ou brackets, neon, frost, outline
+opacity = 0.35
+gap = 10
+radius = 3
+border_width = 1
+effect = "acrylic"
+
+[prompt]
+style = "capsule"
+```
+
+et dans main.toml `[topbar] style = "pills"`. Le thème `dusk` va avec.
 
 Mica nécessite Windows 11 ; Acrylic/Blur fonctionnent aussi sous Windows 10.
 Sur un système qui ne les gère pas, seul le fond semi-transparent s'applique.

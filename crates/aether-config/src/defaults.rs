@@ -17,6 +17,8 @@ pub const CONFIG_FILES: &[(&str, &str)] = &[
 /// (chemin relatif dans `themes/`, contenu) des thèmes intégrés.
 pub const BUILTIN_THEMES: &[(&str, &str)] = &[
     ("aether/aether.toml", include_str!("../../../themes/aether/aether.toml")),
+    ("aether/dusk.toml", include_str!("../../../themes/aether/dusk.toml")),
+    ("aether/ember.toml", include_str!("../../../themes/aether/ember.toml")),
     ("aether/nebula.toml", include_str!("../../../themes/aether/nebula.toml")),
     ("aether/minimal.toml", include_str!("../../../themes/aether/minimal.toml")),
     ("aether/arch-classic.toml", include_str!("../../../themes/aether/arch-classic.toml")),

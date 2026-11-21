@@ -72,12 +72,21 @@ export function applyAppearance(config: Config, override?: Theme): Theme {
     "--radius": `${w.radius}px`,
     "--border-width": `${w.border_width}px`,
     "--gap": `${w.gap}px`,
+    "--opacity": String(w.opacity),
+    "--inactive-dim": String(w.inactive_dim ?? 0),
+    // Fond entre les panneaux : transparent pour les styles « verre », pour
+    // laisser voir le fond d'écran dans les espaces.
+    "--frame-bg": rgba(ui.background, w.frame_opacity ?? (w.style === "solid" ? w.opacity : 0)),
     "--duration": `${config.animations.enabled ? config.animations.duration_ms : 0}ms`,
     "--ui-font": `"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif`,
     "--mono-font": a.font.family,
   };
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
   root.dataset.variant = theme.variant;
+  root.dataset.wstyle = w.style ?? "solid";
+  root.dataset.focus = w.style === "neon" ? "glow" : (w.focus ?? "accent");
+  root.dataset.topbar = config.main.topbar.style ?? "tabs";
+  root.classList.toggle("corner-marks", w.style === "brackets" || !!w.corner_marks);
   root.classList.toggle("no-anim", !config.animations.enabled);
   return theme;
 }

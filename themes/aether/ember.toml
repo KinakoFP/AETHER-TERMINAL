@@ -1,0 +1,63 @@
+# Thème AETHER — Ember
+# Braise sur charbon : accent corail, ligne de commande « slant ».
+# Fait pour les styles outline ou solid.
+id = "ember"
+name = "Ember"
+variant = "dark"
+
+[ui]
+background = "#1a1615"
+surface = "#141110"
+surface_alt = "#2e2624"
+border = "#4a3c38"
+text = "#f2e6e1"
+muted = "#a8948d"
+accent = "#f2a48a"
+danger = "#f07f7f"
+success = "#a9d69b"
+warning = "#f2c879"
+
+[terminal]
+foreground = "#efe3dd"
+background = "#1a1615"
+cursor = "#f2a48a"
+cursor_text = "#1a1615"
+selection = "#4a3a35"
+black = "#2e2624"
+red = "#f07f7f"
+green = "#a9d69b"
+yellow = "#f2c879"
+blue = "#8fb4e0"
+magenta = "#e0a3c8"
+cyan = "#8fd1c4"
+white = "#d9ccc6"
+bright_black = "#7d6b65"
+bright_red = "#f59a9a"
+bright_green = "#c0e4b4"
+bright_yellow = "#f6d89c"
+bright_blue = "#aac8eb"
+bright_magenta = "#ebbcd9"
+bright_cyan = "#a9ded3"
+bright_white = "#fbf4f1"
+
+[syntax]
+command = "#f2a48a"
+argument = "#efe3dd"
+flag = "#f2c879"
+string = "#a9d69b"
+unknown = "#f07f7f"
+variable = "#e0a3c8"
+comment = "#7d6b65"
+
+[prompt]
+style = "slant"
+symbol = "›"
+segments = ["user", "path", "git"]
+transient = true
+
+[prompt.colors]
+user = "#f2a48a"
+path = "#4a3a35"
+git = "#a9d69b"
+symbol = "#f2a48a"
+segment_text = "#1a1615"

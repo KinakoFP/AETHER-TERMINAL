@@ -1,6 +1,6 @@
 [package]
 name = "aether-cli"
-description = "Commandes d'Aether : aether-prompt, aethemes et les plugins (aefetch, aecolors, aeclock, aesys)"
+description = "Commandes d'Aether : aether-prompt, aethemes et les plugins (aefetch, aecolors, aeclock, aesys, aejump, aefind, aefiles, aegit, aepeek, aehelp)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,6 +9,9 @@ rust-version.workspace = true
 [dependencies]
 aether-config = { path = "../aether-config" }
 aether-prompt = { path = "../aether-prompt" }
-crossterm = "0.29"
+crossterm = { version = "0.29", features = ["use-dev-tty"] }
 sysinfo = { version = "0.37", default-features = false, features = ["system", "disk", "network"] }
 unicode-width = "0.2"
+
+[dev-dependencies]
+tempfile.workspace = true

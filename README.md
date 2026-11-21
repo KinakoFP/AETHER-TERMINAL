@@ -1,7 +1,7 @@
 # AETHER TERMINAL
 
 Terminal modulaire pour Windows : onglets, panneaux divisibles, palette de
-commandes, 8 thèmes, configuration TOML rechargée à chaud. Rust + Tauri 2 +
+commandes, 20 thèmes, 6 styles de fenêtre, plugins de shell, configuration TOML rechargée à chaud. Rust + Tauri 2 +
 ConPTY + xterm.js (rendu WebGL).
 
 > Version 0.1 — Phases 1 et 2 du cahier des charges (`docs/prompt_generation.md`),
@@ -35,7 +35,8 @@ cargo build --release
 ```
 
 `cargo build --release` compile aussi les commandes (`aether-prompt`,
-`aethemes`, `aefetch`, `aecolors`, `aeclock`, `aesys`) dans le même dossier
+`aethemes`, `aefetch`, `aecolors`, `aeclock`, `aesys`, `aejump`, `aefind`,
+`aefiles`, `aegit`, `aepeek`, `aehelp`) dans le même dossier
 `target\release` : Aether les met dans le PATH de chaque onglet. Gardez-les
 à côté de `aether-terminal.exe` si vous déplacez l'exécutable.
 
@@ -98,18 +99,19 @@ Windows et Linux et publie l'exécutable et les installateurs en artefacts.
 | | Fonctionnalité | Notes |
 |---|---|---|
 | ✅ | Onglets | nouveau, fermer, suivant/précédent, réordonner (raccourcis), clic molette |
-| ✅ | Panneaux divisibles | horizontal/vertical, redimensionnement à la souris, échange, navigation |
+| ✅ | Panneaux divisibles | horizontal/vertical, redimensionnement à la souris, échange ; Alt+flèches, Alt+1…9, Alt+O, sélecteur Alt+S, zoom Alt+Z, fermer Alt+Q / les autres Alt+Shift+Q |
 | ✅ | Raccourcis configurables | validation, détection des doublons, AZERTY géré |
 | ✅ | Palette de commandes | recherche floue : commandes, profils, thèmes |
-| ✅ | Thèmes | 10 thèmes complets (palette + ligne de commande) + 8 palettes, + perso — [docs/themes.md](docs/themes.md) |
+| ✅ | Thèmes | 12 thèmes complets (palette + ligne de commande) + 8 palettes, + perso — [docs/themes.md](docs/themes.md) |
+| ✅ | Styles de fenêtre | solid, glass, brackets, neon, frost, outline ; opacité jusqu'à 5 %, gap, assombrissement des panneaux inactifs ; barre du haut `pills` — [configuration](docs/configuration.md#bureau-en-tuiles) |
 | ✅ | `aethemes config` | sélecteur plein écran dans le shell : aperçu, ↑ ↓, confirmation `[O/n]` |
 | ✅ | Studio de thème | `Ctrl+Shift+E` : fond, opacité, effet, syntaxe, ligne de commande, curseur, 16 couleurs, interface ; aperçu exact ; enregistrement dans `themes/custom/` |
-| ✅ | Ligne de commande | 9 formes (deux lignes, powerline, pastilles, minimal, crochets, fil d'Ariane, cadre, badge, classique), symbole, segments, couleurs |
+| ✅ | Ligne de commande | 15 formes (deux lignes, powerline, pastilles, minimal, crochets, fil d'Ariane, cadre, badge, classique, capsule, biseau, trait fin, fantôme, rail, étiquettes), symbole, segments, couleurs ; forme imposable dans appearance.toml |
 | ✅ | Coloration de la saisie | commande, argument (ou « même couleur que la commande »), option, chaîne, commande inconnue… — PowerShell, zsh, fish |
 | ✅ | Prompt transitoire | PowerShell, zsh |
 | ✅ | Profils | détectés + personnalisés (commande, args, dossier, env, thème, police) |
 | ✅ | Recherche dans la sortie | casse, regex, précédent/suivant |
-| ✅ | Copier-coller | presse-papiers Windows, clic droit, copie à la sélection (option) |
+| ✅ | Copier-coller | copie à la sélection (par défaut), Ctrl+C avec sélection, Ctrl+V, clic droit |
 | ✅ | Barre d'état | profil, dossier, code de sortie, taille, pid, thème, erreurs de config |
 | ✅ | Dossier courant / code de sortie | automatique dans PowerShell ; une ligne pour zsh, bash, fish — [intégration](docs/shell-integration.md) |
 | 🟡 | Réorganisation | onglets au clavier, panneaux par échange ; pas encore de glisser-déposer |
@@ -133,7 +135,7 @@ Windows et Linux et publie l'exécutable et les installateurs en artefacts.
 | ✅ | Git Bash | détecté |
 | ✅ | Bash, Zsh, Fish | via WSL/Git Bash ou profil perso ; `aether-prompt init <shell>` |
 | 🟡 | SSH | via un profil `ssh.exe` ; pas de gestionnaire SSH dédié |
-| 🟡 | Plugins | fournis : `aefetch`, `aecolors`, `aeclock`, `aesys` ([docs/plugins.md](docs/plugins.md)) ; plugins tiers avec permissions : non commencé |
+| 🟡 | Plugins | fournis : `aefetch`, `aecolors`, `aeclock`, `aesys`, `aegit`, `aepeek`, `aehelp` ; dans le shell : `aejump`, `aefind`, `aesuggest`, `aefiles` ([docs/plugins.md](docs/plugins.md)) ; plugins tiers avec permissions : non commencé |
 | 🟡 | Git, monitoring | branche git dans le prompt ; `aesys` en commande ; pas encore dans la barre d'état |
 
 ### Phase 5 — Qualité

@@ -7,6 +7,8 @@
 //! aether-prompt preview [thème]             aperçu sur un exemple
 //! ```
 
+use aether_cli::data::JumpDb;
+use aether_config::PluginId;
 use aether_prompt::{active_theme, init, load_config, render, transient, Context, Shell};
 use std::io::Write;
 use std::path::PathBuf;
@@ -40,7 +42,21 @@ fn main() -> ExitCode {
             let (config, _) = load_config();
             let bin = std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| "aether-prompt".into());
             let fetch = if config.plugins.startup.fetch { sibling("aefetch") } else { None };
-            let _ = out.write_all(init::init(shell, &init::InitOptions { bin, fetch }).as_bytes());
+            let pl = &config.plugins;
+            let theme = active_theme(&config);
+            let plugins = init::PluginInit {
+                jump: pl.has(PluginId::Aejump).then(|| sibling("aejump")).flatten().map(|b| (b, pl.aejump.command.clone())),
+                find: pl
+                    .has(PluginId::Aefind)
+                    .then(|| sibling("aefind"))
+                    .flatten()
+                    .map(|b| (b, [pl.aefind.files.clone(), pl.aefind.history.clone(), pl.aefind.folders.clone()])),
+                files: pl.has(PluginId::Aefiles).then(|| sibling("aefiles")).flatten(),
+                suggest: pl
+                    .has(PluginId::Aesuggest)
+                    .then(|| theme.syntax.comment.clone().unwrap_or_else(|| theme.terminal.bright_black.clone())),
+            };
+            let _ = out.write_all(init::init(shell, &init::InitOptions { bin, fetch, plugins }).as_bytes());
         }
         "colors" => {
             let Some(shell) = shell_arg(1) else { return usage() };
@@ -109,6 +125,14 @@ fn main() -> ExitCode {
             }
             let (config, _) = load_config();
             let theme = active_theme(&config);
+            // aejump : chaque dossier où s'affiche un prompt est une visite.
+            if !is_transient && config.plugins.has(PluginId::Aejump) {
+                if let Some(dir) = &cwd {
+                    let mut db = JumpDb::open(JumpDb::default_file());
+                    db.add(&dir.to_string_lossy());
+                    let _ = db.save();
+                }
+            }
             if with_stamp {
                 let _ = writeln!(out, "{}", init::stamp(&theme));
             }

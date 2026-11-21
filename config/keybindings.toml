@@ -3,8 +3,9 @@
 # Pour désactiver un raccourci par défaut, associez-le à "none".
 # Liste des actions : palette de commandes (ctrl+shift+p) ou docs/keybindings.md.
 #
-# Attention : alt+d est aussi « supprimer le mot suivant » dans Bash/Readline.
-# Rebindez-le si vous l'utilisez.
+# Attention : alt+d est aussi « supprimer le mot suivant » dans Bash/Readline,
+# et alt+1…9 l'argument numérique de Readline/PSReadLine. Rebindez-les si vous
+# les utilisez (par exemple "alt+1" = "none").
 
 [bindings]
 "ctrl+shift+t" = "tab.new"
@@ -14,12 +15,35 @@
 "alt+shift+d" = "pane.split.horizontal"
 "alt+d" = "pane.split.vertical"
 "ctrl+shift+x" = "pane.close"
-"alt+right" = "pane.focus.next"
-"alt+left" = "pane.focus.prev"
+# Fenêtres (panneaux) : tout passe par Alt pour laisser Ctrl au shell.
+"alt+q" = "pane.close"
+"alt+shift+q" = "pane.close.others"
+"alt+left" = "pane.focus.left"
+"alt+right" = "pane.focus.right"
+"alt+up" = "pane.focus.up"
+"alt+down" = "pane.focus.down"
+"alt+pagedown" = "pane.focus.next"
+"alt+pageup" = "pane.focus.prev"
+"alt+o" = "pane.focus.last"
+"alt+s" = "pane.switcher"
+"alt+z" = "pane.zoom"
+"alt+shift+right" = "pane.swap.next"
+"alt+1" = "pane.focus.1"
+"alt+2" = "pane.focus.2"
+"alt+3" = "pane.focus.3"
+"alt+4" = "pane.focus.4"
+"alt+5" = "pane.focus.5"
+"alt+6" = "pane.focus.6"
+"alt+7" = "pane.focus.7"
+"alt+8" = "pane.focus.8"
+"alt+9" = "pane.focus.9"
 "ctrl+shift+p" = "palette.toggle"
 "ctrl+shift+f" = "search.toggle"
 "ctrl+shift+c" = "clipboard.copy"
 "ctrl+shift+v" = "clipboard.paste"
+# Ctrl+C copie s'il y a une sélection, sinon il interrompt la commande comme d'habitude.
+"ctrl+c" = "clipboard.copy"
+"ctrl+v" = "clipboard.paste"
 "ctrl+=" = "font.increase"
 "ctrl+-" = "font.decrease"
 "ctrl+0" = "font.reset"

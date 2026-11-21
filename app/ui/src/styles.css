@@ -43,7 +43,7 @@ button { font: inherit; color: inherit; }
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: var(--bg);
+  background: var(--frame-bg, var(--bg));
   transition: background var(--duration) ease;
 }
 
@@ -152,7 +152,93 @@ body.resizing-row, body.resizing-row * { cursor: row-resize !important; }
 }
 .pane.active { border-color: color-mix(in srgb, var(--accent) 70%, transparent); box-shadow: 0 0 0 1px var(--accent-soft), 0 0 18px -6px var(--accent); }
 .tab-view.single .pane.active { box-shadow: none; border-color: color-mix(in srgb, var(--border) 70%, transparent); }
-.term-host { flex: 1; min-width: 0; min-height: 0; }
+.term-host { flex: 1; min-width: 0; min-height: 0; transition: opacity var(--duration) ease; }
+
+/* Numéro du panneau (Alt+1…9), visible quand l'onglet en a plusieurs. */
+.pane-badge {
+  position: absolute; top: 4px; right: 6px; z-index: 2; pointer-events: none;
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 4px;
+  display: grid; place-items: center;
+  font: 600 11px var(--mono-font); color: var(--muted);
+  background: color-mix(in srgb, var(--surface-alt) 70%, transparent);
+  opacity: 0.75;
+}
+.pane.active .pane-badge { color: var(--bg-solid); background: var(--accent); opacity: 1; }
+.tab-view.single .pane-badge, .tab-view.zoomed .pane-badge { display: none; }
+.tab-view:not(.single):not(.zoomed) .pane:not(.active) .term-host { opacity: calc(1 - var(--inactive-dim, 0)); }
+
+/* ------------------------------------------------- styles de fenêtre */
+
+/* Repère du panneau actif. */
+:root[data-focus="accent"] .pane.active { box-shadow: none; }
+:root[data-focus="none"] .pane.active { box-shadow: none; border-color: color-mix(in srgb, var(--border) 70%, transparent); }
+
+/* Styles translucides : les barres flottent elles aussi, avec le même écart. */
+:root:not([data-wstyle="solid"]) #topbar { margin: var(--gap) var(--gap) 0; border-radius: var(--radius); background: var(--pane-bg); border: var(--border-width) solid color-mix(in srgb, var(--text) 16%, transparent); }
+:root:not([data-wstyle="solid"]) #statusbar { margin: 0 var(--gap) var(--gap); border-radius: var(--radius); background: var(--pane-bg); border: var(--border-width) solid color-mix(in srgb, var(--text) 16%, transparent); }
+:root:not([data-wstyle="solid"]) #workspace { padding-top: var(--gap); }
+:root:not([data-wstyle="solid"]) .tab-view { top: var(--gap); }
+
+:root[data-wstyle="glass"] .pane { border-color: color-mix(in srgb, var(--text) 24%, transparent); }
+:root[data-wstyle="glass"] .pane.active { border-color: color-mix(in srgb, var(--accent) 75%, transparent); }
+
+:root[data-wstyle="brackets"] .pane { border-radius: 0; border-color: color-mix(in srgb, var(--text) 10%, transparent); background: color-mix(in srgb, var(--pane-bg) 70%, transparent); padding: calc(var(--padding) + 6px); }
+:root[data-wstyle="brackets"] .pane.active { border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+
+:root[data-wstyle="neon"] .pane { border-color: color-mix(in srgb, var(--text) 18%, transparent); }
+:root[data-wstyle="neon"] .pane.active,
+:root[data-focus="glow"] .pane.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-soft), 0 0 22px -2px color-mix(in srgb, var(--accent) 55%, transparent); }
+
+:root[data-wstyle="frost"] .pane {
+  border-radius: max(var(--radius), 12px);
+  background: rgb(255 255 255 / calc(var(--opacity) * 0.16));
+  border-color: rgb(255 255 255 / 0.28);
+  backdrop-filter: blur(16px);
+}
+:root[data-wstyle="frost"] .pane.active { border-color: rgb(255 255 255 / 0.6); }
+:root[data-variant="light"][data-wstyle="frost"] .pane { background: rgb(255 255 255 / calc(var(--opacity) * 0.6)); }
+
+:root[data-wstyle="outline"] .pane { border-radius: 0; background: color-mix(in srgb, var(--pane-bg) 25%, transparent); border-color: color-mix(in srgb, var(--text) 45%, transparent); }
+:root[data-wstyle="outline"] .pane.active { border-color: var(--accent); }
+
+/* Crochets aux coins du panneau actif. */
+:root.corner-marks .pane.active::before {
+  content: ""; position: absolute; inset: 5px; pointer-events: none; z-index: 1;
+  --c: var(--accent); --l: 14px;
+  background:
+    linear-gradient(var(--c), var(--c)) top left / var(--l) 1px no-repeat,
+    linear-gradient(var(--c), var(--c)) top left / 1px var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) top right / var(--l) 1px no-repeat,
+    linear-gradient(var(--c), var(--c)) top right / 1px var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom left / var(--l) 1px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom left / 1px var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom right / var(--l) 1px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom right / 1px var(--l) no-repeat;
+}
+
+/* ------------------------------------------- barre du haut en capsules */
+
+.bar-group { display: contents; }
+#bar-clock { display: none; }
+:root[data-topbar="pills"] #topbar { background: none; border: 0; padding: 0; gap: var(--gap); height: 36px; }
+:root[data-topbar="pills"] .bar-group {
+  display: flex; align-items: center; gap: 4px; height: 34px; padding: 0 6px 0 10px;
+  border-radius: 17px; background: var(--pane-bg);
+  border: var(--border-width) solid color-mix(in srgb, var(--text) 16%, transparent);
+}
+:root[data-topbar="pills"] .bar-group.right { padding: 0 0 0 12px; overflow: hidden; }
+:root[data-topbar="pills"] #bar-clock { display: inline; font-weight: 600; padding: 0 6px; white-space: nowrap; }
+:root[data-topbar="pills"] .tab { height: 26px; border-radius: 13px; padding: 0 4px 0 4px; border-color: transparent; }
+:root[data-topbar="pills"] .tab-dot { display: none; }
+:root[data-topbar="pills"] .tab-num {
+  display: grid; place-items: center; width: 20px; height: 20px; border-radius: 10px;
+  font-weight: 600; font-size: 12px; color: var(--muted);
+}
+:root[data-topbar="pills"] .tab.active .tab-num { background: var(--accent); color: var(--bg-solid); }
+:root[data-topbar="pills"] .tab:not(.active) .tab-title { display: none; }
+:root[data-topbar="pills"] .tab.active { background: var(--accent-soft); border-color: transparent; padding-right: 6px; }
+:root[data-topbar="pills"] .wc { width: 38px; }
+.tab-num { display: none; }
 .term-host .xterm { height: 100%; }
 .term-host .xterm-viewport { background: transparent !important; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
 

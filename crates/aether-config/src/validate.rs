@@ -27,6 +27,14 @@ fn valid_weight(w: &str) -> bool {
         || w.parse::<u16>().is_ok_and(|n| (100..=900).contains(&n) && n % 100 == 0)
 }
 
+/// Raccourci transmissible aux shells : `ctrl+t`, `alt+c`.
+pub fn is_shell_chord(s: &str) -> bool {
+    match s.split_once('+') {
+        Some(("ctrl" | "alt", k)) => k.len() == 1 && k.chars().all(|c| c.is_ascii_lowercase()),
+        _ => false,
+    }
+}
+
 pub fn valid_profile_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 64
@@ -65,11 +73,28 @@ pub(crate) fn validate(c: &Config, errors: &mut Vec<ConfigError>) {
             errors.push(ConfigError::new(f, format!("{k} = \"{w}\" : attendu normal, bold ou 100…900")));
         }
     }
-    range(errors, f, "window.opacity", a.window.opacity, 0.3, 1.0);
+    range(errors, f, "window.opacity", a.window.opacity, 0.05, 1.0);
+    range(errors, f, "window.inactive_dim", a.window.inactive_dim, 0.0, 0.8);
+    if let Some(o) = a.window.frame_opacity {
+        range(errors, f, "window.frame_opacity", o, 0.0, 1.0);
+    }
     range(errors, f, "window.padding", a.window.padding, 0, 64);
     range(errors, f, "window.radius", a.window.radius, 0, 32);
     range(errors, f, "window.border_width", a.window.border_width, 0, 8);
     range(errors, f, "window.gap", a.window.gap, 0, 32);
+
+    // plugins.toml
+    let f = "plugins.toml";
+    let o = &c.plugins.aefind;
+    for (k, v) in [("aefind.files", &o.files), ("aefind.history", &o.history), ("aefind.folders", &o.folders)] {
+        if !v.is_empty() && !is_shell_chord(v) {
+            errors.push(ConfigError::new(f, format!("{k} = \"{v}\" : attendu ctrl+lettre ou alt+lettre (ou \"\" pour aucun)")));
+        }
+    }
+    let cmd = &c.plugins.aejump.command;
+    if cmd.is_empty() || cmd.len() > 16 || !cmd.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '-') {
+        errors.push(ConfigError::new(f, format!("aejump.command = \"{cmd}\" : nom de commande simple attendu (lettres, chiffres, - ou _)")));
+    }
 
     // animations.toml
     range(errors, "animations.toml", "duration_ms", c.animations.duration_ms, 0, 1000);
@@ -120,8 +145,8 @@ pub(crate) fn validate(c: &Config, errors: &mut Vec<ConfigError>) {
             }
         }
         if let Some(o) = t.window.opacity {
-            if !(0.3..=1.0).contains(&o) {
-                errors.push(ConfigError::new("themes", format!("{label} : window.opacity = {o} : doit être entre 0.3 et 1")));
+            if !(0.05..=1.0).contains(&o) {
+                errors.push(ConfigError::new("themes", format!("{label} : window.opacity = {o} : doit être entre 0.05 et 1")));
             }
         }
         for (key, value) in t.colors().into_iter().chain(t.extended_colors()) {
@@ -147,6 +172,15 @@ mod tests {
         assert!(!is_hex_color("1e1e2e"));
         assert!(!is_hex_color("#1e1e2"));
         assert!(!is_hex_color("#gggggg"));
+    }
+
+    #[test]
+    fn shell_chords() {
+        assert!(is_shell_chord("ctrl+t"));
+        assert!(is_shell_chord("alt+c"));
+        assert!(!is_shell_chord("ctrl+shift+t"));
+        assert!(!is_shell_chord("ctrl+T"));
+        assert!(!is_shell_chord("t"));
     }
 
     #[test]

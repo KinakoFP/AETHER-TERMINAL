@@ -24,14 +24,19 @@ pub fn load_config() -> (Config, ConfigPaths) {
 }
 
 /// Thème actif : `AETHER_THEME` (posé par Aether pour un profil qui a son
-/// propre thème), sinon celui d'appearance.toml.
+/// propre thème), sinon celui d'appearance.toml. La forme de prompt choisie
+/// dans appearance.toml (`[prompt] style`) remplace celle du thème.
 pub fn active_theme(config: &Config) -> Theme {
     let wanted = std::env::var("AETHER_THEME").ok().filter(|t| config.themes.contains_key(t));
     let id = wanted.unwrap_or_else(|| config.appearance.theme.clone());
-    config
+    let mut theme = config
         .themes
         .get(&id)
         .or_else(|| config.themes.values().next())
         .cloned()
-        .expect("au moins un thème intégré")
+        .expect("au moins un thème intégré");
+    if let Some(style) = config.appearance.prompt.style {
+        theme.prompt.style = Some(style);
+    }
+    theme
 }

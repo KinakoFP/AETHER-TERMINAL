@@ -1,5 +1,5 @@
 # Apparence.
-# Thèmes complets (couleurs + ligne de commande) : aether, nebula, minimal,
+# Thèmes complets (couleurs + ligne de commande) : aether, dusk, ember, nebula, minimal,
 # arch-classic, hyprdots, nordic, neon-city, vampire-box, paper, phosphor.
 # Palettes simples : catppuccin-mocha, catppuccin-latte, tokyo-night, nord,
 # gruvbox-dark, dracula, rose-pine, one-dark.
@@ -24,8 +24,26 @@ style = "bar"
 blink = true
 
 [window]
-# Opacité du fond (0.3 à 1.0). 1.0 = opaque.
+# Présentation des panneaux :
+#   solid     opaques, coins arrondis, ombre (par défaut)
+#   glass     fond translucide, bord de 1 px, coins presque droits
+#   brackets  bord à peine visible, crochets aux coins du panneau actif
+#   neon      comme glass, halo d'accent autour du panneau actif
+#   frost     verre clair et flou, grands coins
+#   outline   presque aucun fond, un simple trait
+# Pour l'effet « bureau en tuiles » : style = "glass", opacity = 0.35, gap = 10, radius = 3.
+style = "solid"
+# Repère du panneau actif : "accent", "glow" ou "none".
+focus = "accent"
+# Assombrit les panneaux inactifs (0 à 0.8).
+inactive_dim = 0
+# Crochets aux coins du panneau actif (toujours présents avec style = "brackets").
+corner_marks = false
+# Opacité du fond des panneaux (0.05 à 1.0). 1.0 = opaque.
 opacity = 0.92
+# Opacité du fond entre les panneaux (0 à 1). Sans cette ligne : 0 pour les
+# styles translucides (le fond d'écran se voit dans les espaces), sinon `opacity`.
+# frame_opacity = 0
 # Effet de fond Windows : "none", "mica", "acrylic" ou "blur".
 effect = "mica"
 # Marge intérieure des panneaux, en pixels.
@@ -34,5 +52,11 @@ padding = 10
 radius = 10
 # Épaisseur des bordures entre panneaux.
 border_width = 1
-# Largeur des séparateurs de panneaux.
+# Espace entre les panneaux, et entre les panneaux et le bord (0 à 32).
 gap = 6
+
+[prompt]
+# Forme de la ligne de commande, quel que soit le thème. Sans cette ligne :
+# celle du thème. Formes : twoline, powerline, pills, minimal, brackets,
+# breadcrumb, box, badge, classic, capsule, slant, hairline, ghost, rail, tags.
+# style = "capsule"

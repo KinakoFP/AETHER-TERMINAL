@@ -10,8 +10,8 @@ default_profile = "auto"
 scrollback = 10000
 # Demander confirmation avant de fermer un onglet dont le shell tourne encore.
 confirm_close = true
-# Copier automatiquement la sélection dans le presse-papiers.
-copy_on_select = false
+# Copier automatiquement ce qui est surligné à la souris (puis Ctrl+V pour coller).
+copy_on_select = true
 # Lancer Aether avec Windows (clé de registre HKCU\...\Run, sans droits admin).
 # Appliqué au démarrage et à chaque rechargement de la configuration.
 launch_at_startup = false
@@ -25,6 +25,9 @@ integration = true
 [topbar]
 enabled = true
 show_profile = true
+# "tabs" : barre d'onglets classique. "pills" : deux capsules flottantes,
+# onglets numérotés à gauche, profil et heure à droite.
+style = "tabs"
 
 [statusbar]
 enabled = true

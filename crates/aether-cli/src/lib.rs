@@ -7,6 +7,11 @@ use unicode_width::UnicodeWidthStr;
 
 pub use aether_prompt::{active_theme, load_config, strip_ansi};
 
+pub mod data;
+pub mod fuzzy;
+pub mod picker;
+pub mod tui;
+
 /// Texte coloré (couleur hexadécimale du thème).
 pub fn paint(hex: &str, text: &str) -> String {
     format!("{}{text}{RESET}", fg_seq(hex))
