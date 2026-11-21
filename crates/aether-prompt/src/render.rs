@@ -1,8 +1,9 @@
-//! Dessin des neuf formes de ligne de commande.
+//! Dessin des formes de ligne de commande.
 
 use crate::ansi::{block, fg, fg_bold, PromptBuilder, Shell, Style};
 use crate::context::Context;
 use aether_config::{PathStyle, PromptStyle, Segment, Theme};
+use unicode_width::UnicodeWidthStr;
 
 struct Colors<'a> {
     user: &'a str,
@@ -12,6 +13,8 @@ struct Colors<'a> {
     time: &'a str,
     shell: &'a str,
     symbol: &'a str,
+    /// Couleur du symbole quand tout va bien (sert d'accent fixe).
+    symbol_ok: &'a str,
     conn: &'a str,
     on_seg: &'a str,
     fg: &'a str,
@@ -33,6 +36,7 @@ fn colors(theme: &Theme, status: i32) -> Colors<'_> {
         time: s(&c.time).unwrap_or(fgc),
         shell: s(&c.shell).unwrap_or(fgc),
         symbol: symbol.unwrap_or(fgc),
+        symbol_ok: s(&c.symbol).unwrap_or(fgc),
         conn: s(&c.connector).unwrap_or(fgc),
         on_seg: s(&c.segment_text).unwrap_or(&theme.terminal.background),
         fg: fgc,
@@ -249,6 +253,153 @@ pub fn render(theme: &Theme, ctx: &Context, shell: Shell) -> String {
             tail(&mut b);
             b.push(&format!(" {sym} "), fg_bold(c.symbol));
         }
+        PromptStyle::Capsule => {
+            // [░ Λ ~/dossier · main ░          ✓ ]
+            let accent = c.symbol_ok;
+            let on = text_on(accent, &c);
+            b.push("[ ", fg(c.conn)).push("░▒", fg(accent));
+            let mut inner = String::from(" Λ  ");
+            if has(Segment::User) {
+                inner.push_str(&ctx.user);
+                inner.push_str("  ");
+            }
+            inner.push_str(&path);
+            if let Some(g) = &git {
+                inner.push_str(" · ");
+                inner.push_str(g);
+            }
+            inner.push(' ');
+            b.push(&inner, block(accent, on, true)).push("▒░", fg(accent));
+            tail(&mut b);
+            let status = if ctx.status == 0 { " ✓ ".to_string() } else { format!(" ✗ {} ", ctx.status) };
+            let status_color = if ctx.status == 0 { c.git } else { c.error };
+            match &time {
+                Some(t) => b.right(&format!("{t} ]"), fg(c.conn)),
+                None => b.right(&format!("{status}]"), fg(status_color)),
+            };
+            b.newline().push(&format!("  {sym} "), fg_bold(c.symbol));
+        }
+        PromptStyle::Slant => {
+            // Segments séparés par ◤ : le bord de chaque bloc est coupé en biais.
+            let mut blocks: Vec<(String, &str)> = Vec::new();
+            if has(Segment::User) {
+                blocks.push((ctx.user.clone(), c.user));
+            }
+            if has(Segment::Host) {
+                blocks.push((ctx.host.clone(), c.host));
+            }
+            blocks.push((path.clone(), c.path));
+            if let Some(g) = &git {
+                blocks.push((g.clone(), c.git));
+            }
+            if let Some(t) = &time {
+                blocks.push((t.clone(), c.time));
+            }
+            for (i, (text, color)) in blocks.iter().enumerate() {
+                b.push(&format!(" {text} "), block(color, text_on(color, &c), i == 0));
+                match blocks.get(i + 1) {
+                    Some((_, next)) => b.push("◤", Style { fg: Some(color), bg: Some(next), bold: false }),
+                    None => b.push("◤", fg(color)),
+                };
+            }
+            tail(&mut b);
+            b.push(&format!(" {sym} "), fg_bold(c.symbol));
+        }
+        PromptStyle::Hairline => {
+            // ~/dossier  main ─────────────────── ✓ 0.4s 14:32
+            b.push(&path, fg_bold(c.path));
+            if let Some(g) = &git {
+                b.push("  ", Style::default()).push(g, fg(c.git));
+            }
+            if has(Segment::Shell) && !ctx.shell.is_empty() {
+                b.push("  ", Style::default()).push(&ctx.shell, fg(c.shell));
+            }
+            let mut right = String::new();
+            right.push_str(if ctx.status == 0 { "✓" } else { "✗" });
+            if ctx.status != 0 {
+                right.push_str(&format!(" {}", ctx.status));
+            }
+            if let Some(d) = &dur {
+                right.push_str(&format!(" {d}"));
+            }
+            if let Some(t) = &time {
+                right.push_str(&format!(" {t}"));
+            }
+            let right_w = UnicodeWidthStr::width(right.as_str());
+            match ctx.columns {
+                Some(cols) if cols > b.current_width() + right_w + 4 => {
+                    let n = cols - b.current_width() - right_w - 3;
+                    b.push(&format!(" {} ", "─".repeat(n)), fg(c.conn));
+                    b.push(&right, fg(if ctx.status == 0 { c.git } else { c.error }));
+                }
+                _ => {
+                    b.push(&format!("  {right}"), fg(if ctx.status == 0 { c.git } else { c.error }));
+                }
+            }
+            b.newline().push(&format!("{sym} "), fg_bold(c.symbol));
+        }
+        PromptStyle::Ghost => {
+            // ❯ …………………………………… ~/dossier · main · 14:32
+            let mut right = path.clone();
+            if let Some(g) = &git {
+                right.push_str(" · ");
+                right.push_str(g);
+            }
+            if failed {
+                right.push_str(&format!(" · ✗ {}", ctx.status));
+            }
+            if let Some(t) = &time {
+                right.push_str(" · ");
+                right.push_str(t);
+            }
+            if ctx.columns.is_some() {
+                b.right(&right, fg(c.conn));
+            } else {
+                b.push(&format!("{right} "), fg(c.conn));
+            }
+            b.push(&format!("{sym} "), fg_bold(c.symbol));
+        }
+        PromptStyle::Rail => {
+            // ┃ ~/dossier on main via pwsh
+            // ┃ ❯
+            b.push("┃ ", fg(c.symbol_ok));
+            if has(Segment::User) {
+                b.push(&ctx.user, fg(c.user)).push(" in ", fg(c.conn));
+            }
+            b.push(&path, fg_bold(c.path));
+            if let Some(g) = &git {
+                b.push(" on ", fg(c.conn)).push(g, fg(c.git));
+            }
+            tail(&mut b);
+            if let Some(t) = &time {
+                b.right(t, fg(c.time));
+            }
+            b.newline().push("┃ ", fg(c.symbol_ok)).push(&format!("{sym} "), fg_bold(c.symbol));
+        }
+        PromptStyle::Tags => {
+            // ▌~/dossier▐ ▌main▐ ▌✓ 0▐ → 
+            let status = if ctx.status == 0 { "✓ 0".to_string() } else { format!("✗ {}", ctx.status) };
+            let status_color = if ctx.status == 0 { c.git } else { c.error };
+            let mut tags: Vec<(String, &str)> = Vec::new();
+            if has(Segment::User) {
+                tags.push((ctx.user.clone(), c.user));
+            }
+            tags.push((path.clone(), c.path));
+            if let Some(g) = &git {
+                tags.push((g.clone(), c.git));
+            }
+            if let Some(t) = &time {
+                tags.push((t.clone(), c.time));
+            }
+            for (text, color) in &tags {
+                b.push(&format!(" {text} "), block(color, text_on(color, &c), false)).plain(" ");
+            }
+            b.push(&format!(" {status} "), Style { fg: Some(status_color), bg: None, bold: true });
+            if let Some(d) = &dur {
+                b.push(&format!("⏱ {d} "), fg(c.time));
+            }
+            b.push(&format!("{sym} "), fg_bold(c.symbol));
+        }
     }
     b.finish(ctx.columns)
 }
@@ -260,6 +411,15 @@ pub fn transient(theme: &Theme, status: i32, shell: Shell) -> String {
     let mut b = PromptBuilder::new(shell);
     b.push(&format!("{sym} "), fg_bold(c.symbol));
     b.finish(None)
+}
+
+/// Texte lisible posé sur un bloc de cette couleur.
+fn text_on<'a>(color: &str, c: &Colors<'a>) -> &'a str {
+    if is_dark(color) {
+        c.fg
+    } else {
+        c.on_seg
+    }
 }
 
 /// Luminance approximative : sert à choisir un texte lisible sur un segment.
@@ -335,6 +495,44 @@ mod tests {
         let out = render(&theme("nebula"), &ctx, Shell::Plain);
         assert!(out.contains("\x1b7\x1b["), "{out:?}");
         assert!(strip_ansi(&out).contains("14:32"));
+    }
+
+    #[test]
+    fn every_style_renders_path_and_ends_with_space() {
+        let mut ctx = Context::sample();
+        for style in PromptStyle::ALL {
+            let mut t = theme("aether");
+            t.prompt.style = Some(style);
+            t.prompt.segments = Some(vec![Segment::User, Segment::Path, Segment::Git, Segment::Time, Segment::Status]);
+            for status in [0, 2] {
+                ctx.status = status;
+                for cols in [Some(80), None] {
+                    ctx.columns = cols;
+                    let out = strip_ansi(&render(&t, &ctx, Shell::Plain));
+                    assert!(out.contains("projterm"), "{style:?} : {out:?}");
+                    assert!(out.ends_with(' '), "{style:?} : {out:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn new_shapes() {
+        let ctx = Context::sample();
+        let mut t = theme("aether");
+        let mut shape = |s: PromptStyle| {
+            t.prompt.style = Some(s);
+            strip_ansi(&render(&t, &ctx, Shell::Plain))
+        };
+        assert_eq!(shape(PromptStyle::Capsule).lines().last(), Some("  ❯ "));
+        assert!(shape(PromptStyle::Capsule).contains("[ ░▒ Λ  kinako  ~/dev/projterm · main ▒░"));
+        assert_eq!(shape(PromptStyle::Slant), " kinako ◤ ~/dev/projterm ◤ main ◤ ❯ ");
+        let hair = shape(PromptStyle::Hairline);
+        assert!(hair.starts_with("~/dev/projterm  main ─"), "{hair:?}");
+        assert_eq!(hair.lines().next().unwrap().chars().count(), 63, "{hair:?}");
+        assert_eq!(shape(PromptStyle::Rail), "┃ kinako in ~/dev/projterm on main\n┃ ❯ ");
+        assert_eq!(shape(PromptStyle::Tags), " kinako   ~/dev/projterm   main   ✓ 0 ❯ ");
+        assert!(shape(PromptStyle::Ghost).ends_with("~/dev/projterm · main❯ "));
     }
 
     #[test]

@@ -51,10 +51,22 @@ pub enum PromptStyle {
     Badge,
     /// `utilisateur:dossier λ`.
     Classic,
+    /// Pastille aux bords tramés `[░ Λ ~/dossier ░ … ✓ ]`.
+    Capsule,
+    /// Segments coupés en biais, sans police spéciale.
+    Slant,
+    /// Infos sur un trait fin pleine largeur, statut à droite.
+    Hairline,
+    /// Seulement le symbole ; dossier et branche discrets à droite.
+    Ghost,
+    /// Filet vertical `┃` reliant infos et commande.
+    Rail,
+    /// Étiquettes `⟨dossier⟩ ⟨branche⟩ ⟨✓ 0⟩ → `.
+    Tags,
 }
 
 impl PromptStyle {
-    pub const ALL: [PromptStyle; 9] = [
+    pub const ALL: [PromptStyle; 15] = [
         PromptStyle::Twoline,
         PromptStyle::Powerline,
         PromptStyle::Pills,
@@ -64,6 +76,12 @@ impl PromptStyle {
         PromptStyle::Box,
         PromptStyle::Badge,
         PromptStyle::Classic,
+        PromptStyle::Capsule,
+        PromptStyle::Slant,
+        PromptStyle::Hairline,
+        PromptStyle::Ghost,
+        PromptStyle::Rail,
+        PromptStyle::Tags,
     ];
 }
 

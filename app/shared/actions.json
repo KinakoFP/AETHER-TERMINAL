@@ -48,6 +48,74 @@
     "title": "Échanger le panneau avec le suivant"
   },
   {
+    "id": "pane.focus.left",
+    "title": "Panneau à gauche"
+  },
+  {
+    "id": "pane.focus.right",
+    "title": "Panneau à droite"
+  },
+  {
+    "id": "pane.focus.up",
+    "title": "Panneau au-dessus"
+  },
+  {
+    "id": "pane.focus.down",
+    "title": "Panneau en dessous"
+  },
+  {
+    "id": "pane.focus.last",
+    "title": "Revenir au dernier panneau"
+  },
+  {
+    "id": "pane.focus.1",
+    "title": "Aller au panneau 1"
+  },
+  {
+    "id": "pane.focus.2",
+    "title": "Aller au panneau 2"
+  },
+  {
+    "id": "pane.focus.3",
+    "title": "Aller au panneau 3"
+  },
+  {
+    "id": "pane.focus.4",
+    "title": "Aller au panneau 4"
+  },
+  {
+    "id": "pane.focus.5",
+    "title": "Aller au panneau 5"
+  },
+  {
+    "id": "pane.focus.6",
+    "title": "Aller au panneau 6"
+  },
+  {
+    "id": "pane.focus.7",
+    "title": "Aller au panneau 7"
+  },
+  {
+    "id": "pane.focus.8",
+    "title": "Aller au panneau 8"
+  },
+  {
+    "id": "pane.focus.9",
+    "title": "Aller au panneau 9"
+  },
+  {
+    "id": "pane.switcher",
+    "title": "Sélecteur de fenêtres"
+  },
+  {
+    "id": "pane.zoom",
+    "title": "Zoom sur le panneau (plein onglet)"
+  },
+  {
+    "id": "pane.close.others",
+    "title": "Fermer les autres panneaux"
+  },
+  {
     "id": "palette.toggle",
     "title": "Palette de commandes"
   },

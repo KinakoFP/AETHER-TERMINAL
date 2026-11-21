@@ -5,7 +5,21 @@ import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import type { ActionId } from "./actions";
 import * as ipc from "./ipc";
 import { KeyMap, prettyChord } from "./keys";
-import { clampRatio, cycle, leaf, moveItem, removePane, splitPane, swapPanes, type Dir, type LayoutNode } from "./layout";
+import {
+  clampRatio,
+  cycle,
+  leaf,
+  moveItem,
+  neighbor,
+  panes as paneOrder,
+  removePane,
+  splitPane,
+  swapPanes,
+  type Dir,
+  type Direction,
+  type LayoutNode,
+  type Rect,
+} from "./layout";
 import { Palette, type PaletteItem } from "./palette";
 import { TerminalPane, type PaneHost } from "./pane";
 import { SearchBar } from "./search";
@@ -19,6 +33,10 @@ interface Tab {
   root: LayoutNode;
   panes: Map<number, TerminalPane>;
   active: number;
+  /** Panneau actif précédent (Alt+O). */
+  last: number | null;
+  /** Panneau affiché seul (Alt+Z), ou null. */
+  zoomed: number | null;
   view: HTMLDivElement;
 }
 
@@ -92,6 +110,14 @@ export class App implements PaneHost {
 
     window.addEventListener("resize", () => this.allPanes().forEach((p) => p.queueFit()));
 
+    // Heure de la barre en capsules.
+    const clock = document.getElementById("bar-clock");
+    const tick = () => {
+      if (clock) clock.textContent = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    };
+    tick();
+    window.setInterval(tick, 10_000);
+
     if (this.errors.length) {
       toast("Configuration invalide : valeurs par défaut utilisées. Voir la barre d'état.", "error", 6000);
     }
@@ -126,6 +152,7 @@ export class App implements PaneHost {
     const tab = this.tabOf(pane);
     if (!tab) return;
     if (tab.active !== pane.id) {
+      tab.last = tab.active;
       tab.active = pane.id;
       this.markActivePane(tab);
       this.renderTabs();
@@ -195,6 +222,32 @@ export class App implements PaneHost {
     "pane.focus.next": () => this.focusCycle(1),
     "pane.focus.prev": () => this.focusCycle(-1),
     "pane.swap.next": () => this.swapNext(),
+    "pane.focus.left": () => this.focusDirection("left"),
+    "pane.focus.right": () => this.focusDirection("right"),
+    "pane.focus.up": () => this.focusDirection("up"),
+    "pane.focus.down": () => this.focusDirection("down"),
+    "pane.focus.last": () => {
+      const tab = this.tabs[this.activeTab];
+      if (tab?.last != null && tab.panes.has(tab.last)) this.focusPane(tab, tab.last);
+    },
+    "pane.focus.1": () => this.focusNumber(1),
+    "pane.focus.2": () => this.focusNumber(2),
+    "pane.focus.3": () => this.focusNumber(3),
+    "pane.focus.4": () => this.focusNumber(4),
+    "pane.focus.5": () => this.focusNumber(5),
+    "pane.focus.6": () => this.focusNumber(6),
+    "pane.focus.7": () => this.focusNumber(7),
+    "pane.focus.8": () => this.focusNumber(8),
+    "pane.focus.9": () => this.focusNumber(9),
+    "pane.switcher": () => this.showSwitcher(),
+    "pane.zoom": () => {
+      const tab = this.tabs[this.activeTab];
+      if (!tab || tab.panes.size < 2) return;
+      tab.zoomed = tab.zoomed === tab.active ? null : tab.active;
+      this.renderLayout(tab);
+      tab.panes.get(tab.active)?.focus();
+    },
+    "pane.close.others": () => this.closeOthers(),
     "palette.toggle": () => (this.palette.open ? this.palette.close() : this.showPalette()),
     "search.toggle": () => {
       const p = this.activePane();
@@ -258,7 +311,15 @@ export class App implements PaneHost {
 
   async newTab(profileId: string | null, cwd: string | null = null): Promise<void> {
     const pane = new TerminalPane(this, profileId, cwd);
-    const tab: Tab = { id: nextTabId++, root: leaf(pane.id), panes: new Map([[pane.id, pane]]), active: pane.id, view: h("div", { class: "tab-view" }) };
+    const tab: Tab = {
+      id: nextTabId++,
+      root: leaf(pane.id),
+      panes: new Map([[pane.id, pane]]),
+      active: pane.id,
+      last: null,
+      zoomed: null,
+      view: h("div", { class: "tab-view" }),
+    };
     this.tabs.push(tab);
     this.workspace.append(tab.view);
     this.selectTab(this.tabs.length - 1);
@@ -288,11 +349,11 @@ export class App implements PaneHost {
     this.renderTabs();
   }
 
-  async closeTab(index: number): Promise<void> {
+  async closeTab(index: number, confirm = true): Promise<void> {
     const tab = this.tabs[index];
     if (!tab) return;
     const live = [...tab.panes.values()].filter((p) => p.alive).length;
-    if (live > 0 && this.config().main.general.confirm_close) {
+    if (confirm && live > 0 && this.config().main.general.confirm_close) {
       const ok = await confirmDialog("Fermer l'onglet ?", `${live} shell${live > 1 ? "s" : ""} en cours d'exécution ${live > 1 ? "seront arrêtés" : "sera arrêté"}.`, "Fermer");
       if (!ok) return;
     }
@@ -317,7 +378,9 @@ export class App implements PaneHost {
     const pane = new TerminalPane(this, profileId ?? current.profile?.id ?? null, current.cwd);
     tab.panes.set(pane.id, pane);
     tab.root = splitPane(tab.root, current.id, pane.id, dir);
+    tab.last = tab.active;
     tab.active = pane.id;
+    tab.zoomed = null;
     this.renderLayout(tab);
     await pane.start();
     pane.focus();
@@ -338,18 +401,19 @@ export class App implements PaneHost {
         else this.selectTab(Math.min(idx, this.tabs.length - 1));
         return;
       }
-      return this.closeTab(this.tabs.indexOf(tab));
-    }
-    if (pane.alive && !alreadyExited && this.config().main.general.confirm_close) {
-      const ok = await confirmDialog("Fermer le panneau ?", "Le shell de ce panneau est encore en cours d'exécution.", "Fermer");
-      if (!ok) return;
+      // Fermer le panneau courant ferme son instance sans question : c'est
+      // un geste explicite (Alt+Q). Seule la fermeture de la fenêtre demande.
+      return this.closeTab(this.tabs.indexOf(tab), this.tabs.length === 1);
     }
     this.searchBar.close();
-    const next = cycle(tab.root, pane.id, -1);
+    const fallback = cycle(tab.root, pane.id, -1);
+    const next = tab.last != null && tab.last !== pane.id && tab.panes.has(tab.last) ? tab.last : fallback;
     tab.root = removePane(tab.root, pane.id) ?? leaf(next);
     tab.panes.delete(pane.id);
     pane.dispose();
     tab.active = next;
+    tab.last = null;
+    if (tab.zoomed === pane.id) tab.zoomed = null;
     this.renderLayout(tab);
     tab.panes.get(next)?.focus();
   }
@@ -357,11 +421,87 @@ export class App implements PaneHost {
   private focusCycle(step: 1 | -1): void {
     const tab = this.tabs[this.activeTab];
     if (!tab) return;
-    tab.active = cycle(tab.root, tab.active, step);
-    this.markActivePane(tab);
+    this.focusPane(tab, cycle(tab.root, tab.active, step));
+  }
+
+  /** Donne le focus à un panneau de l'onglet (et quitte le zoom s'il en cache un autre). */
+  private focusPane(tab: Tab, id: number): void {
+    if (!tab.panes.has(id)) return;
+    if (id !== tab.active) {
+      tab.last = tab.active;
+      tab.active = id;
+    }
+    if (tab.zoomed != null && tab.zoomed !== id) {
+      tab.zoomed = null;
+      this.renderLayout(tab);
+    } else {
+      this.markActivePane(tab);
+      this.renderTabs();
+      this.renderStatus();
+    }
+    tab.panes.get(id)?.focus();
+  }
+
+  private focusDirection(dir: Direction): void {
+    const tab = this.tabs[this.activeTab];
+    if (!tab || tab.panes.size < 2) return;
+    if (tab.zoomed != null) {
+      // En zoom, les autres panneaux sont cachés : on les remet pour mesurer.
+      tab.zoomed = null;
+      this.renderLayout(tab);
+    }
+    const rects = new Map<number, Rect>();
+    for (const [id, p] of tab.panes) {
+      const r = p.el.getBoundingClientRect();
+      rects.set(id, { x: r.left, y: r.top, w: r.width, h: r.height });
+    }
+    const target = neighbor(rects, tab.active, dir);
+    if (target != null) this.focusPane(tab, target);
+  }
+
+  private focusNumber(n: number): void {
+    const tab = this.tabs[this.activeTab];
+    if (!tab) return;
+    const id = paneOrder(tab.root)[n - 1];
+    if (id != null) this.focusPane(tab, id);
+  }
+
+  private closeOthers(): void {
+    const tab = this.tabs[this.activeTab];
+    if (!tab || tab.panes.size < 2) return;
+    this.searchBar.close();
+    for (const [id, p] of tab.panes) {
+      if (id === tab.active) continue;
+      p.dispose();
+      tab.panes.delete(id);
+    }
+    tab.root = leaf(tab.active);
+    tab.last = null;
+    tab.zoomed = null;
+    this.renderLayout(tab);
     tab.panes.get(tab.active)?.focus();
-    this.renderTabs();
-    this.renderStatus();
+  }
+
+  /** Liste filtrable de tous les panneaux de tous les onglets. */
+  private showSwitcher(): void {
+    const items: PaletteItem[] = [];
+    this.tabs.forEach((tab, ti) => {
+      paneOrder(tab.root).forEach((id, pi) => {
+        const p = tab.panes.get(id);
+        if (!p) return;
+        const here = ti === this.activeTab && id === tab.active;
+        items.push({
+          group: `Onglet ${ti + 1}`,
+          label: `${pi + 1}  ${p.displayTitle}${p.cwd ? `  —  ${p.cwd}` : ""}`,
+          hint: here ? "actif" : undefined,
+          run: () => {
+            if (ti !== this.activeTab) this.selectTab(ti);
+            this.focusPane(tab, id);
+          },
+        });
+      });
+    });
+    this.palette.show(items, "Aller à la fenêtre… (nom, dossier, numéro)");
   }
 
   private swapNext(): void {
@@ -374,7 +514,12 @@ export class App implements PaneHost {
   }
 
   private markActivePane(tab: Tab): void {
-    for (const p of tab.panes.values()) p.el.classList.toggle("active", p.id === tab.active);
+    const order = paneOrder(tab.root);
+    for (const p of tab.panes.values()) {
+      p.el.classList.toggle("active", p.id === tab.active);
+      const n = order.indexOf(p.id) + 1;
+      p.badge.textContent = n > 0 && n <= 9 ? String(n) : "";
+    }
   }
 
   private renderLayout(tab: Tab): void {
@@ -411,8 +556,10 @@ export class App implements PaneHost {
       };
       return container;
     };
-    tab.view.replaceChildren(build(tab.root));
+    if (tab.zoomed != null && !tab.panes.has(tab.zoomed)) tab.zoomed = null;
+    tab.view.replaceChildren(tab.zoomed != null ? tab.panes.get(tab.zoomed)!.el : build(tab.root));
     tab.view.classList.toggle("single", tab.panes.size === 1);
+    tab.view.classList.toggle("zoomed", tab.zoomed != null);
     this.markActivePane(tab);
     for (const p of tab.panes.values()) p.queueFit();
     this.renderTabs();
@@ -462,6 +609,7 @@ export class App implements PaneHost {
         "div",
         { class: `tab${i === this.activeTab ? " active" : ""}${exited ? " exited" : ""}`, role: "tab", title },
         h("span", { class: "tab-dot" }),
+        h("span", { class: "tab-num" }, String(i + 1)),
         h("span", { class: "tab-title" }, title.length > 32 ? `…${title.slice(-31)}` : title),
         tab.panes.size > 1 ? h("span", { class: "tab-count" }, String(tab.panes.size)) : null,
         close,

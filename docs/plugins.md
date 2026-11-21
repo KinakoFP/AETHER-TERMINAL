@@ -11,6 +11,36 @@ actif.
 | `aeclock` | Grande horloge en blocs, `q` pour quitter | aucun |
 | `aesys` | Moniteur CPU, mémoire, swap, réseau, disques, `q` pour quitter | lecture système |
 | `aethemes` | Choisir un thème (`aethemes config`) | écrit `appearance.toml` (avec sauvegarde) |
+| `aegit` | État git : Espace indexe, `a` tout, `c` valide, `p` pousse, `P` tire (façon lazygit) | lance `git` dans le dossier courant |
+| `aepeek fichier` | Fichier en couleurs, numéros de ligne, lignes modifiées marquées `+ ~ _` (façon bat) | lecture du fichier, `git diff` |
+| `aehelp cmd` | Exemples courts pour une commande, hors ligne (façon tldr) | aucun |
+
+## Plugins branchés dans le shell
+
+Activés par la liste `enabled` de `plugins.toml` (tous par défaut). Ils sont
+installés par `aether-prompt init`, donc dans PowerShell automatiquement et
+dans Bash, Zsh et Fish avec la ligne d'[intégration](shell-integration.md).
+
+| Plugin | Ce qu'il fait | PowerShell | Bash | Zsh | Fish |
+|---|---|---|---|---|---|
+| `aejump` | `j motif` va dans le dossier fréquent qui correspond, `ji` pour choisir dans la liste (façon zoxide). Les dossiers sont notés à chaque prompt dans `data/jump.tsv`. `aejump list`, `aejump remove` | ✅ | ✅ | ✅ | ✅ |
+| `aefind` | Ctrl+T insère un fichier, Ctrl+R remplace la ligne par une commande de l'historique, Alt+C va dans un dossier (façon fzf) | ✅ | ✅ | ✅ | ✅ |
+| `aesuggest` | Fin de commande proposée en gris d'après l'historique, → pour accepter | ✅ PSReadLine 2.1+ | ⬜ impossible en Bash | ✅ si zsh-autosuggestions est installé | ✅ natif |
+| `aefiles` | Explorateur en 3 colonnes (h j k l, `.` fichiers cachés) ; `q` quitte **et le shell va dans le dossier** ; Échap quitte sans bouger | ✅ | ✅ | ✅ | ✅ |
+
+Les raccourcis et le nom de `j` se changent dans `plugins.toml` :
+
+```toml
+enabled = ["aejump", "aefind", "aesuggest", "aefiles"]
+
+[aefind]
+files = "ctrl+t"     # ctrl+lettre ou alt+lettre, "" pour aucun
+history = "ctrl+r"
+folders = "alt+c"
+
+[aejump]
+command = "j"
+```
 
 ## Au démarrage
 
@@ -27,4 +57,6 @@ n'accepte aucune commande libre.
 ## Pas encore fait
 
 Plugins tiers (installation, permissions déclarées, isolation), `aebonsai`,
-`aepipes`, `aeweather`, `aegit`, `aepomo` de la maquette.
+`aepipes`, `aeweather`, `aepomo` de la maquette. Un historique enrichi
+(dossier, durée, code de sortie de chaque commande, façon atuin) n'est pas
+fait : Ctrl+R s'appuie sur l'historique du shell.

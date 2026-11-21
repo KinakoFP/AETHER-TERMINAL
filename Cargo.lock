@@ -16,6 +16,7 @@ dependencies = [
  "aether-prompt",
  "crossterm",
  "sysinfo",
+ "tempfile",
  "unicode-width",
 ]
 
@@ -589,6 +590,7 @@ dependencies = [
  "crossterm_winapi",
  "derive_more",
  "document-features",
+ "filedescriptor",
  "mio",
  "parking_lot",
  "rustix",

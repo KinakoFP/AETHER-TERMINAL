@@ -28,6 +28,8 @@ let nextPaneId = 1;
 export class TerminalPane {
   readonly id = nextPaneId++;
   readonly el: HTMLDivElement;
+  /** Numéro du panneau dans l'onglet (Alt+1…9). */
+  readonly badge: HTMLSpanElement;
   readonly term: Terminal;
   readonly search = new SearchAddon();
   private fit = new FitAddon();
@@ -36,6 +38,7 @@ export class TerminalPane {
   private resizeObserver: ResizeObserver;
   private fitQueued = false;
   private resizeTimer: number | undefined;
+  private copyTimer: number | undefined;
 
   sessionId: number | null = null;
   pid: number | null = null;
@@ -53,7 +56,8 @@ export class TerminalPane {
     private startCwd: string | null,
   ) {
     const termHost = h("div", { class: "term-host" });
-    this.el = h("div", { class: "pane", "data-pane": String(this.id) }, termHost);
+    this.badge = h("span", { class: "pane-badge", "aria-hidden": "true" });
+    this.el = h("div", { class: "pane", "data-pane": String(this.id) }, termHost, this.badge);
 
     const cfg = host.config();
     this.term = new Terminal({
@@ -94,10 +98,14 @@ export class TerminalPane {
         this.title = t;
         this.host.onPaneChanged(this);
       }),
+      // Copie à la sélection : on attend que la souris s'arrête, sinon chaque
+      // pixel de glissement réécrirait le presse-papiers.
       this.term.onSelectionChange(() => {
-        if (this.host.config().main.general.copy_on_select && this.term.hasSelection()) {
-          this.host.copy(this.term.getSelection());
-        }
+        clearTimeout(this.copyTimer);
+        if (!this.host.config().main.general.copy_on_select) return;
+        this.copyTimer = window.setTimeout(() => {
+          if (this.term.hasSelection()) this.host.copy(this.term.getSelection());
+        }, 120);
       }),
       this.term.parser.registerOscHandler(7, (data) => {
         const p = parseOsc7(data);
@@ -289,6 +297,7 @@ export class TerminalPane {
   dispose(): void {
     this.resizeObserver.disconnect();
     clearTimeout(this.resizeTimer);
+    clearTimeout(this.copyTimer);
     if (this.sessionId != null) void ipc.killSession(this.sessionId);
     this.sessionId = null;
     for (const d of this.disposables) d.dispose();

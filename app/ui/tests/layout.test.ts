@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cycle, leaf, moveItem, panes, removePane, splitPane, swapPanes, clampRatio } from "../src/layout";
+import { cycle, leaf, moveItem, panes, removePane, splitPane, swapPanes, clampRatio, neighbor } from "../src/layout";
 
 describe("layout", () => {
   it("divise et liste les panneaux dans l'ordre", () => {
@@ -31,5 +31,28 @@ describe("layout", () => {
     expect(clampRatio(2)).toBe(0.9);
     expect(moveItem(["a", "b", "c"], 0, 2)).toEqual(["b", "c", "a"]);
     expect(moveItem(["a", "b", "c"], 2, -5)).toEqual(["c", "a", "b"]);
+  });
+});
+
+describe("neighbor", () => {
+  // ┌───┬───┐
+  // │ 1 │ 2 │
+  // │   ├───┤
+  // │   │ 3 │
+  // └───┴───┘
+  const rects = new Map([
+    [1, { x: 0, y: 0, w: 100, h: 200 }],
+    [2, { x: 106, y: 0, w: 100, h: 97 }],
+    [3, { x: 106, y: 103, w: 100, h: 97 }],
+  ]);
+  it("moves in each direction", () => {
+    expect(neighbor(rects, 1, "right")).toBe(2);
+    expect(neighbor(rects, 2, "down")).toBe(3);
+    expect(neighbor(rects, 3, "up")).toBe(2);
+    expect(neighbor(rects, 3, "left")).toBe(1);
+  });
+  it("returns null at the edge", () => {
+    expect(neighbor(rects, 1, "left")).toBeNull();
+    expect(neighbor(rects, 2, "up")).toBeNull();
   });
 });

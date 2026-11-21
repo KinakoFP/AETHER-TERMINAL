@@ -27,6 +27,12 @@ const STYLES: [PromptStyle, string][] = [
   ["box", "Cadre"],
   ["badge", "Badge"],
   ["classic", "Classique"],
+  ["capsule", "Capsule"],
+  ["slant", "Biseau"],
+  ["hairline", "Trait fin"],
+  ["ghost", "Fantôme"],
+  ["rail", "Rail"],
+  ["tags", "Étiquettes"],
 ];
 
 const SYMBOLS = ["❯", "λ", "$", "→", "›", "▶", "➜", "∴", "#"];
@@ -292,7 +298,7 @@ export class Studio {
       items.push(this.colorRow("terminal.background", "Couleur du fond"));
       items.push(this.colorRow("terminal.foreground", "Couleur du texte", "texte courant"));
       const opacity = d.window.opacity ?? cfg.appearance.window.opacity;
-      items.push(this.range("Opacité du fond", 0.3, 1, 0.01, opacity, (v) => `${Math.round(v * 100)} %`, (v) => (d.window.opacity = v)));
+      items.push(this.range("Opacité du fond", 0.05, 1, 0.01, opacity, (v) => `${Math.round(v * 100)} %`, (v) => (d.window.opacity = v)));
       items.push(this.pills("Effet de fenêtre (Windows)", EFFECTS, d.window.effect, (v) => (d.window.effect = v)));
       items.push(h("p", { class: "studio-note" }, "Mica et Acrylic floutent le bureau derrière la fenêtre ; l'intensité du flou est fixée par Windows."));
       items.push(this.pills("Variante", [["dark", "Sombre"], ["light", "Clair"]] as ["dark" | "light", string][], d.variant, (v) => (d.variant = v)));

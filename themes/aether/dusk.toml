@@ -1,0 +1,68 @@
+# Thème AETHER — Dusk
+# Bleu de fin de journée, accent pervenche, ligne de commande « capsule ».
+# Fait pour le style de fenêtre glass (appearance.toml : [window] style = "glass").
+id = "dusk"
+name = "Dusk"
+variant = "dark"
+
+[ui]
+background = "#141a33"
+surface = "#10152b"
+surface_alt = "#262f57"
+border = "#3a4475"
+text = "#e4e9ff"
+muted = "#8f9bc4"
+accent = "#a9bbff"
+danger = "#f5a3b5"
+success = "#9be3a8"
+warning = "#f2d49b"
+
+[terminal]
+foreground = "#dfe5ff"
+background = "#141a33"
+cursor = "#a9bbff"
+cursor_text = "#141a33"
+selection = "#36407a"
+black = "#2a3258"
+red = "#f28fa8"
+green = "#9be3a8"
+yellow = "#f2d49b"
+blue = "#a9bbff"
+magenta = "#d7b3ff"
+cyan = "#9bdcf2"
+white = "#c9d3ff"
+bright_black = "#6f7aa8"
+bright_red = "#f5a3b5"
+bright_green = "#b4ecbe"
+bright_yellow = "#f6e0b5"
+bright_blue = "#c3cfff"
+bright_magenta = "#e4c9ff"
+bright_cyan = "#b8e8f7"
+bright_white = "#f1f4ff"
+
+[syntax]
+command = "#a9bbff"
+argument = "#dfe5ff"
+flag = "#f2d49b"
+string = "#9be3a8"
+unknown = "#f28fa8"
+variable = "#d7b3ff"
+comment = "#6f7aa8"
+
+# Formes : twoline, powerline, pills, minimal, brackets, breadcrumb, box, badge,
+# classic, capsule, slant, hairline, ghost, rail, tags.
+[prompt]
+style = "capsule"
+symbol = "❯"
+segments = ["path", "git", "status"]
+transient = true
+
+[prompt.colors]
+path = "#a9bbff"
+git = "#9be3a8"
+symbol = "#a9bbff"
+connector = "#6f7aa8"
+segment_text = "#141a33"
+
+[window]
+effect = "acrylic"

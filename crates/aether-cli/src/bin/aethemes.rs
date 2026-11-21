@@ -33,13 +33,20 @@ fn style_name(s: Option<PromptStyle>) -> &'static str {
         PromptStyle::Box => "cadre",
         PromptStyle::Badge => "badge",
         PromptStyle::Classic => "classique",
+        PromptStyle::Capsule => "capsule",
+        PromptStyle::Slant => "biseau",
+        PromptStyle::Hairline => "trait fin",
+        PromptStyle::Ghost => "fantôme",
+        PromptStyle::Rail => "rail",
+        PromptStyle::Tags => "étiquettes",
     }
 }
 
 /// Thèmes dans l'ordre d'affichage : les thèmes complets d'abord.
 fn ordered(config: &Config) -> Vec<Theme> {
-    const FIRST: [&str; 10] =
-        ["aether", "nebula", "minimal", "arch-classic", "hyprdots", "nordic", "neon-city", "vampire-box", "paper", "phosphor"];
+    const FIRST: [&str; 12] = [
+        "aether", "dusk", "ember", "nebula", "minimal", "arch-classic", "hyprdots", "nordic", "neon-city", "vampire-box", "paper", "phosphor",
+    ];
     let mut list: Vec<Theme> = FIRST.iter().filter_map(|id| config.themes.get(*id).cloned()).collect();
     let mut rest: Vec<Theme> = config.themes.values().filter(|t| !FIRST.contains(&t.id.as_str())).cloned().collect();
     rest.sort_by_key(|t| (t.builtin, t.name.to_lowercase()));

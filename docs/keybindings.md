@@ -19,8 +19,14 @@ Les lettres suivent la disposition du clavier (Ctrl+Maj+T fonctionne en
 AZERTY) ; les chiffres et la ponctuation sont aussi reconnus par touche
 physique (Ctrl+0 fonctionne en AZERTY bien que la touche produise « à »).
 
-Les raccourcis d'Aether sont interceptés avant le shell. `Ctrl+Shift+C`
-sans sélection est laissé au shell.
+Les raccourcis d'Aether sont interceptés avant le shell. `Ctrl+C` et
+`Ctrl+Shift+C` copient s'il y a une sélection ; sans sélection, ils sont
+laissés au shell (Ctrl+C interrompt la commande comme d'habitude). Avec
+`copy_on_select` (activé par défaut), surligner à la souris suffit à copier ;
+`Ctrl+V` colle.
+
+Alt+1…9 est aussi l'argument numérique de Readline et PSReadLine, et Alt+D
+« supprimer le mot suivant » : `"alt+1" = "none"` les rend au shell.
 
 ## Actions et raccourcis par défaut
 
@@ -32,12 +38,18 @@ sans sélection est laissé au shell.
 | `tab.move.left` / `tab.move.right` | — | Réordonner les onglets |
 | `pane.split.horizontal` | Alt+Shift+D | Nouveau panneau **en dessous** |
 | `pane.split.vertical` | Alt+D | Nouveau panneau **à droite** |
-| `pane.close` | Ctrl+Shift+X | Fermer le panneau |
-| `pane.focus.next` / `pane.focus.prev` | Alt+→ / Alt+← | Panneau suivant / précédent |
-| `pane.swap.next` | — | Échanger avec le panneau suivant |
+| `pane.close` | Alt+Q, Ctrl+Shift+X | Fermer le panneau courant (son shell est arrêté, sans question) |
+| `pane.close.others` | Alt+Shift+Q | Fermer tous les autres panneaux de l'onglet |
+| `pane.focus.left` / `right` / `up` / `down` | Alt+flèches | Panneau voisin dans cette direction |
+| `pane.focus.1` … `pane.focus.9` | Alt+1 … Alt+9 | Aller au panneau n (numéro affiché dans son coin) |
+| `pane.focus.last` | Alt+O | Revenir au panneau précédent |
+| `pane.switcher` | Alt+S | Sélecteur : tous les panneaux de tous les onglets, recherche floue |
+| `pane.zoom` | Alt+Z | Afficher le panneau seul dans l'onglet (Alt+Z pour revenir) |
+| `pane.focus.next` / `pane.focus.prev` | Alt+PageDown / Alt+PageUp | Panneau suivant / précédent dans l'ordre |
+| `pane.swap.next` | Alt+Shift+→ | Échanger avec le panneau suivant |
 | `palette.toggle` | Ctrl+Shift+P | Palette de commandes |
 | `search.toggle` | Ctrl+Shift+F | Rechercher dans la sortie |
-| `clipboard.copy` / `clipboard.paste` | Ctrl+Shift+C / Ctrl+Shift+V | Copier / coller |
+| `clipboard.copy` / `clipboard.paste` | Ctrl+C ou Ctrl+Shift+C / Ctrl+V ou Ctrl+Shift+V | Copier (si sélection) / coller |
 | `font.increase` / `font.decrease` / `font.reset` | Ctrl+= / Ctrl+- / Ctrl+0 | Zoom du panneau |
 | `terminal.clear` | Ctrl+Shift+K | Effacer le défilement |
 | `config.open` | Ctrl+, | Ouvrir le dossier de configuration |

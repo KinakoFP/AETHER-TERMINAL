@@ -49,7 +49,9 @@ export interface SyntaxColors {
   number: string | null;
 }
 
-export type PromptStyle = "twoline" | "powerline" | "pills" | "minimal" | "brackets" | "breadcrumb" | "box" | "badge" | "classic";
+export type PromptStyle =
+  | "twoline" | "powerline" | "pills" | "minimal" | "brackets" | "breadcrumb" | "box" | "badge" | "classic"
+  | "capsule" | "slant" | "hairline" | "ghost" | "rail" | "tags";
 export type Segment = "user" | "host" | "path" | "git" | "time" | "duration" | "shell" | "status";
 export type PathStyle = "full" | "short" | "name";
 
@@ -76,6 +78,7 @@ export interface PromptDef {
 }
 
 export type WindowEffect = "none" | "mica" | "acrylic" | "blur";
+export type WindowStyle = "glass" | "brackets" | "solid" | "neon" | "frost" | "outline";
 
 export interface Theme {
   id: string;
@@ -94,7 +97,7 @@ export type StatusItem = "profile" | "cwd" | "exit" | "size" | "pid";
 export interface Config {
   main: {
     general: { default_profile: string; scrollback: number; confirm_close: boolean; copy_on_select: boolean; launch_at_startup: boolean };
-    topbar: { enabled: boolean; show_profile: boolean };
+    topbar: { enabled: boolean; show_profile: boolean; style: "tabs" | "pills" };
     statusbar: { enabled: boolean; items: StatusItem[] };
   };
   appearance: {
@@ -102,7 +105,20 @@ export interface Config {
     accent: string;
     font: { family: string; size: number; line_height: number; weight: string; weight_bold: string };
     cursor: { style: "block" | "bar" | "underline"; blink: boolean };
-    window: { opacity: number; effect: string; padding: number; radius: number; border_width: number; gap: number };
+    window: {
+      opacity: number;
+      effect: string;
+      padding: number;
+      radius: number;
+      border_width: number;
+      gap: number;
+      style: WindowStyle;
+      focus: "accent" | "glow" | "none";
+      inactive_dim: number;
+      corner_marks: boolean;
+      frame_opacity: number | null;
+    };
+    prompt: { style: PromptStyle | null };
   };
   animations: { enabled: boolean; duration_ms: number };
   keybindings: { keys: string; action: string }[];

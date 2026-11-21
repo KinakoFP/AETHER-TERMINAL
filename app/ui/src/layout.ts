@@ -65,3 +65,42 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
   copy.splice(target, 0, item);
   return copy;
 }
+
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export type Direction = "left" | "right" | "up" | "down";
+
+/**
+ * Panneau voisin dans une direction, d'après la position à l'écran : parmi
+ * les panneaux situés de ce côté, celui qui chevauche le plus l'axe du
+ * panneau courant, puis le plus proche. `null` s'il n'y en a pas.
+ */
+export function neighbor(rects: Map<number, Rect>, current: number, dir: Direction): number | null {
+  const c = rects.get(current);
+  if (!c) return null;
+  const eps = 2;
+  let best: { id: number; overlap: number; dist: number } | null = null;
+  for (const [id, r] of rects) {
+    if (id === current) continue;
+    let dist: number;
+    let overlap: number;
+    if (dir === "left" || dir === "right") {
+      dist = dir === "left" ? c.x - (r.x + r.w) : r.x - (c.x + c.w);
+      overlap = Math.min(c.y + c.h, r.y + r.h) - Math.max(c.y, r.y);
+    } else {
+      dist = dir === "up" ? c.y - (r.y + r.h) : r.y - (c.y + c.h);
+      overlap = Math.min(c.x + c.w, r.x + r.w) - Math.max(c.x, r.x);
+    }
+    if (dist < -eps) continue;
+    if (overlap <= 0) continue;
+    if (!best || dist < best.dist - eps || (Math.abs(dist - best.dist) <= eps && overlap > best.overlap)) {
+      best = { id, overlap, dist };
+    }
+  }
+  return best?.id ?? null;
+}
