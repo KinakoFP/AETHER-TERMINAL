@@ -8,6 +8,8 @@ import type { ConfigError, SpawnResult, StatePayload, Theme } from "./types";
 export const getState = () => invoke<StatePayload>("get_state");
 export const reloadConfig = () => invoke<void>("reload_config");
 export const setTheme = (theme: string) => invoke<string | null>("set_theme", { theme });
+/** Change un réglage d'apparence (appearance.toml / main.toml) ; la config est rechargée. */
+export const setAppearance = (key: string, value: string | number | boolean) => invoke<void>("set_appearance", { key, value });
 export const openConfigDir = () => invoke<void>("open_config_dir");
 
 /** Thème sans le champ calculé `builtin` (refusé par le schéma Rust). */

@@ -103,7 +103,7 @@ Windows et Linux et publie l'exécutable et les installateurs en artefacts.
 | ✅ | Raccourcis configurables | validation, détection des doublons, AZERTY géré |
 | ✅ | Palette de commandes | recherche floue : commandes, profils, thèmes |
 | ✅ | Thèmes | 12 thèmes complets (palette + ligne de commande) + 8 palettes, + perso — [docs/themes.md](docs/themes.md) |
-| ✅ | Styles de fenêtre | solid, glass, brackets, neon, frost, outline ; opacité jusqu'à 5 %, gap, assombrissement des panneaux inactifs ; barre du haut `pills` — [configuration](docs/configuration.md#bureau-en-tuiles) |
+| ✅ | Styles de fenêtre | solid, glass, brackets, neon, frost, outline ; opacité jusqu'à 5 % (Ctrl+Alt+↑/↓), gap, assombrissement des panneaux inactifs ; barre du haut `pills` ; menu Apparence Ctrl+Shift+A — [configuration](docs/configuration.md#bureau-en-tuiles) |
 | ✅ | `aethemes config` | sélecteur plein écran dans le shell : aperçu, ↑ ↓, confirmation `[O/n]` |
 | ✅ | Studio de thème | `Ctrl+Shift+E` : fond, opacité, effet, syntaxe, ligne de commande, curseur, 16 couleurs, interface ; aperçu exact ; enregistrement dans `themes/custom/` |
 | ✅ | Ligne de commande | 15 formes (deux lignes, powerline, pastilles, minimal, crochets, fil d'Ariane, cadre, badge, classique, capsule, biseau, trait fin, fantôme, rail, étiquettes), symbole, segments, couleurs ; forme imposable dans appearance.toml |

@@ -24,6 +24,7 @@ tauri = { version = "2", features = [] }
 tauri-plugin-clipboard-manager = "2"
 serde.workspace = true
 serde_json.workspace = true
+toml_edit.workspace = true
 log.workspace = true
 aether-config = { path = "../../crates/aether-config" }
 aether-pty = { path = "../../crates/aether-pty" }

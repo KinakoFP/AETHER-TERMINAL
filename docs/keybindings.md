@@ -48,6 +48,8 @@ Alt+1…9 est aussi l'argument numérique de Readline et PSReadLine, et Alt+D
 | `pane.focus.next` / `pane.focus.prev` | Alt+PageDown / Alt+PageUp | Panneau suivant / précédent dans l'ordre |
 | `pane.swap.next` | Alt+Shift+→ | Échanger avec le panneau suivant |
 | `palette.toggle` | Ctrl+Shift+P | Palette de commandes |
+| `appearance.menu` | Ctrl+Shift+A | Apparence : style des fenêtres, opacité, effet, barres |
+| `window.opacity.increase` / `decrease` | Ctrl+Alt+↑ / Ctrl+Alt+↓ | Fenêtres plus opaques / plus transparentes (5 % par cran) |
 | `search.toggle` | Ctrl+Shift+F | Rechercher dans la sortie |
 | `clipboard.copy` / `clipboard.paste` | Ctrl+C ou Ctrl+Shift+C / Ctrl+V ou Ctrl+Shift+V | Copier (si sélection) / coller |
 | `font.increase` / `font.decrease` / `font.reset` | Ctrl+= / Ctrl+- / Ctrl+0 | Zoom du panneau |

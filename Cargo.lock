@@ -80,6 +80,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-clipboard-manager",
  "tempfile",
+ "toml_edit 0.22.27",
  "winreg 0.52.0",
 ]
 

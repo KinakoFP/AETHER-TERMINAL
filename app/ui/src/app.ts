@@ -24,7 +24,7 @@ import { Palette, type PaletteItem } from "./palette";
 import { TerminalPane, type PaneHost } from "./pane";
 import { SearchBar } from "./search";
 import { Studio } from "./studio";
-import { applyAppearance } from "./theme";
+import { applyAppearance, effectiveOpacity } from "./theme";
 import type { Config, ConfigError, StatePayload, Theme } from "./types";
 import { confirmDialog, h, infoDialog, popupMenu, toast } from "./ui";
 
@@ -113,7 +113,10 @@ export class App implements PaneHost {
     // Heure de la barre en capsules.
     const clock = document.getElementById("bar-clock");
     const tick = () => {
-      if (clock) clock.textContent = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      if (!clock) return;
+      const d = new Date();
+      const time = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      clock.textContent = `${time} | ${d.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}`;
     };
     tick();
     window.setInterval(tick, 10_000);
@@ -280,6 +283,9 @@ export class App implements PaneHost {
     },
     "profile.menu": () => this.showPalette("profile"),
     "theme.menu": () => this.showPalette("theme"),
+    "appearance.menu": () => this.showLook(),
+    "window.opacity.increase": () => this.stepOpacity(0.05),
+    "window.opacity.decrease": () => this.stepOpacity(-0.05),
     "studio.open": () => this.studio.show(),
     "config.errors": () => this.showErrors(),
   };
@@ -656,6 +662,7 @@ export class App implements PaneHost {
     if (this.errors.length) {
       right.push(seg("bad", `⚠ ${this.errors.length} erreur${this.errors.length > 1 ? "s" : ""} de config`, "Afficher", () => this.showErrors()));
     }
+    right.push(seg("muted link", `◐ ${Math.round(effectiveOpacity(cfg, this.theme) * 100)} %`, "Opacité des fenêtres (Ctrl+Alt+↑/↓) — cliquer : menu Apparence", () => this.run("appearance.menu")));
     right.push(seg("muted link", this.theme.name, "Studio de thème", () => this.run("studio.open")));
     const paletteKey = this.keys.chordFor("palette.toggle");
     if (paletteKey) right.push(seg("muted link", prettyChord(paletteKey), "Palette de commandes", () => this.run("palette.toggle")));
@@ -698,6 +705,72 @@ export class App implements PaneHost {
     }
     const placeholder = mode === "profile" ? "Choisir un profil…" : mode === "theme" ? "Choisir un thème…" : undefined;
     this.palette.show(items, placeholder);
+  }
+
+  private setLook(key: string, value: string | number | boolean, label?: string): Promise<void> {
+    return ipc
+      .setAppearance(key, value)
+      .then(() => {
+        if (label) toast(label, "info", 1400);
+      })
+      .catch((e) => toast(String(e), "error"));
+  }
+
+  private stepOpacity(delta: number): void {
+    const now = effectiveOpacity(this.config(), this.theme);
+    const next = Math.round(Math.min(1, Math.max(0.05, now + delta)) * 100) / 100;
+    if (next === now) return;
+    // Appliqué tout de suite ; la configuration rechargée confirmera.
+    this.config().appearance.window.opacity = next;
+    this.applyState();
+    void this.setLook("window.opacity", next, `Opacité des fenêtres : ${Math.round(next * 100)} %`);
+  }
+
+  /** Menu Apparence : style des fenêtres, transparence, effet, barres. */
+  private showLook(): void {
+    const cfg = this.config();
+    const w = cfg.appearance.window;
+    const opacity = effectiveOpacity(cfg, this.theme);
+    const items: PaletteItem[] = [];
+    const styles: [string, string][] = [
+      ["glass", "verre, bord fin"],
+      ["brackets", "bord invisible, crochets aux coins"],
+      ["outline", "presque aucun fond, un trait"],
+      ["neon", "halo autour de la fenêtre active"],
+      ["frost", "verre clair flouté"],
+      ["solid", "opaque, coins arrondis"],
+    ];
+    for (const [id, hint] of styles) {
+      items.push({ group: "Fenêtres", label: `Style ${id} — ${hint}`, hint: w.style === id ? "actuel" : undefined, run: () => void this.setLook("window.style", id) });
+    }
+    for (const pct of [100, 90, 80, 70, 60, 50, 40, 35, 30, 20, 10]) {
+      const here = Math.round(opacity * 100) === pct;
+      items.push({
+        group: "Opacité",
+        label: `${pct} %${pct === 100 ? " (opaque)" : pct <= 20 ? " (presque transparent)" : ""}`,
+        hint: here ? "actuel" : undefined,
+        run: () => void this.setLook("window.opacity", pct / 100),
+      });
+    }
+    const effects: [string, string][] = [
+      ["none", "aucun : le fond d'écran se voit net"],
+      ["acrylic", "acrylique : fond d'écran flouté"],
+      ["mica", "Mica : teinte du fond d'écran (Windows 11)"],
+      ["blur", "flou"],
+    ];
+    const effect = w.effect ?? this.theme.window?.effect ?? "mica";
+    for (const [id, label] of effects) {
+      items.push({ group: "Effet", label: `Effet ${label}`, hint: effect === id ? "actuel" : undefined, run: () => void this.setLook("window.effect", id) });
+    }
+    const top = cfg.main.topbar;
+    items.push({ group: "Barre haut", label: "Capsules flottantes (onglets numérotés, heure)", hint: top.enabled && top.style === "pills" ? "actuel" : undefined, run: () => void this.setLook("topbar.enabled", true).then(() => this.setLook("topbar.style", "pills")) });
+    items.push({ group: "Barre haut", label: "Barre d'onglets classique", hint: top.enabled && top.style === "tabs" ? "actuel" : undefined, run: () => void this.setLook("topbar.enabled", true).then(() => this.setLook("topbar.style", "tabs")) });
+    const prompts = ["capsule", "slant", "hairline", "ghost", "rail", "tags", "twoline", "powerline", "pills", "minimal", "brackets", "breadcrumb", "box", "badge", "classic"];
+    const currentPrompt = cfg.appearance.prompt.style ?? this.theme.prompt.style;
+    for (const id of prompts) {
+      items.push({ group: "Barre shell", label: `Ligne de commande ${id}`, hint: currentPrompt === id ? "actuel" : undefined, run: () => void this.setLook("prompt.style", id, "Visible au prochain prompt (Entrée)") });
+    }
+    this.palette.show(items, "Apparence… (style, opacité, effet, barres)");
   }
 
   private showErrors(): void {

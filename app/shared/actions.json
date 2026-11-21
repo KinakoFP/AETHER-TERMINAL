@@ -168,6 +168,18 @@
     "title": "Changer de thème…"
   },
   {
+    "id": "appearance.menu",
+    "title": "Apparence : fenêtres, transparence, barres"
+  },
+  {
+    "id": "window.opacity.increase",
+    "title": "Fenêtres plus opaques"
+  },
+  {
+    "id": "window.opacity.decrease",
+    "title": "Fenêtres plus transparentes"
+  },
+  {
     "id": "studio.open",
     "title": "Studio de thème (tout personnaliser)"
   },

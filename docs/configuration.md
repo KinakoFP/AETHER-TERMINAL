@@ -72,9 +72,9 @@ aux nouveaux panneaux).
 | `window.focus` | repère du panneau actif : `accent`, `glow`, `none` |
 | `window.inactive_dim` | 0 – 0.8 : assombrit les panneaux inactifs |
 | `window.corner_marks` | crochets aux coins du panneau actif |
-| `window.opacity` | 0.05 – 1.0 : fond des panneaux |
+| `window.opacity` | 0.05 – 1.0 : fond des panneaux. Fixée ici, elle passe avant celle du thème ; absente, c'est celle du thème (sinon 0.92) |
 | `window.frame_opacity` | 0 – 1 : fond entre les panneaux (absent : 0 sauf en `solid`) |
-| `window.effect` | `none`, `mica`, `acrylic`, `blur` (Windows) |
+| `window.effect` | `none` (fond d'écran net), `mica`, `acrylic`, `blur` (Windows). Fixé ici, il passe avant celui du thème ; absent, celui du thème (sinon `mica`) |
 | `window.padding`, `radius`, `border_width`, `gap` | pixels ; `gap` = écart entre panneaux et avec le bord |
 | `prompt.style` | forme de la ligne de commande, quel que soit le thème (absent : celle du thème) |
 
@@ -95,7 +95,18 @@ effect = "acrylic"
 style = "capsule"
 ```
 
-et dans main.toml `[topbar] style = "pills"`. Le thème `dusk` va avec.
+et dans main.toml `[topbar] style = "pills"`. Le thème `dusk` va avec ;
+`arch-classic` aussi (sa barre `capsule` vient alors de `[prompt]`).
+
+Sans éditer de fichier : **Ctrl+Shift+A** ouvre le menu Apparence (style des
+fenêtres, opacité, effet, barre du haut, ligne de commande) et
+**Ctrl+Alt+↑ / ↓** rend les fenêtres plus opaques / plus transparentes. Le
+pourcentage est affiché dans la barre d'état (cliquer dessus ouvre le menu).
+Ces réglages sont écrits dans appearance.toml et main.toml.
+
+Avec `effect = "mica"`, Windows dessine sa propre matière derrière les
+fenêtres : le fond d'écran ne se voit pas net. Pour le voir comme sur une
+capture de bureau en tuiles, mettez `effect = "none"`.
 
 Mica nécessite Windows 11 ; Acrylic/Blur fonctionnent aussi sous Windows 10.
 Sur un système qui ne les gère pas, seul le fond semi-transparent s'applique.
