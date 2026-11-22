@@ -21,6 +21,43 @@ export interface PaneHost {
   copy(text: string): void;
   paste(pane: TerminalPane): void;
   handleKey(e: KeyboardEvent): boolean;
+  /** Bureau en tuiles : on saisit l'en-tête (zone vide) pour déplacer la fenêtre. */
+  onHeaderGrab(pane: TerminalPane, e: MouseEvent): void;
+  /** Coin bas-droit d'une fenêtre indépendante : redimensionner. */
+  onResizeGrab(pane: TerminalPane, e: MouseEvent): void;
+  onHeaderClose(pane: TerminalPane): void;
+  onHeaderZoom(pane: TerminalPane): void;
+  onHeaderMenu(pane: TerminalPane, e: MouseEvent): void;
+}
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+/** Petite icône à traits (logo, maison, croix) pour l'en-tête. */
+function icon(paths: string[], size = 13, width = 2.3): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("width", String(size));
+  svg.setAttribute("height", String(size));
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", String(width));
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  for (const d of paths) {
+    const p = document.createElementNS(SVG_NS, "path");
+    p.setAttribute("d", d);
+    svg.append(p);
+  }
+  return svg;
+}
+
+export interface HeaderState {
+  title: string;
+  /** Place dans le groupe : [index, taille], ou null pour une fenêtre indépendante. */
+  group: [number, number] | null;
+  /** Code de sortie de la dernière commande (null : inconnu). */
+  status: number | null;
 }
 
 let nextPaneId = 1;
@@ -30,6 +67,11 @@ export class TerminalPane {
   readonly el: HTMLDivElement;
   /** Numéro du panneau dans l'onglet (Alt+1…9). */
   readonly badge: HTMLSpanElement;
+  /** En-tête façon Arch (bureau en tuiles) : titre, groupe, zone de prise, statut, fermer. */
+  readonly head: HTMLDivElement;
+  private headTitle: HTMLSpanElement;
+  private headPips: HTMLSpanElement;
+  private headStatus: HTMLSpanElement;
   readonly term: Terminal;
   readonly search = new SearchAddon();
   private fit = new FitAddon();
@@ -57,7 +99,51 @@ export class TerminalPane {
   ) {
     const termHost = h("div", { class: "term-host" });
     this.badge = h("span", { class: "pane-badge", "aria-hidden": "true" });
-    this.el = h("div", { class: "pane", "data-pane": String(this.id) }, termHost, this.badge);
+    this.headTitle = h("span", { class: "ph-title" });
+    this.headPips = h("span", { class: "ph-pips", "aria-hidden": "true" });
+    this.headStatus = h("span", { class: "ph-status" });
+    const caps = h("span", { class: "ph-caps" });
+    caps.append(icon(["M4 20 12 4l8 16", "M8.5 14h7"]), icon(["M3 11 12 4l9 7", "M5.5 9.5V20h13V9.5"], 13, 2.1), this.headTitle, this.headPips);
+    const grab = h("span", { class: "ph-grab", title: "Tenir ici pour déplacer la fenêtre (double-clic : zoom)" });
+    grab.append(h("span", { class: "ph-grip", "aria-hidden": "true" }));
+    const close = h("button", { class: "ph-close", type: "button", title: "Fermer (Ctrl+Q)", "aria-label": "Fermer la fenêtre" });
+    close.append(icon(["M6 6l12 12", "M18 6 6 18"], 11, 2));
+    this.head = h(
+      "div",
+      { class: "pane-head" },
+      h("span", { class: "ph-bracket l" }),
+      h("span", { class: "ph-dith" }),
+      caps,
+      h("span", { class: "ph-dith" }),
+      grab,
+      h("span", { class: "ph-dith soft" }),
+      this.headStatus,
+      h("span", { class: "ph-dith soft" }),
+      close,
+      h("span", { class: "ph-bracket r" }),
+    );
+    grab.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      this.host.onPaneFocus(this);
+      this.host.onHeaderGrab(this, e);
+    });
+    grab.addEventListener("dblclick", () => this.host.onHeaderZoom(this));
+    this.head.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.host.onHeaderMenu(this, e);
+    });
+    close.addEventListener("mousedown", (e) => e.preventDefault());
+    close.addEventListener("click", () => this.host.onHeaderClose(this));
+    const resize = h("span", { class: "pane-resize", title: "Redimensionner" });
+    resize.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.host.onResizeGrab(this, e);
+    });
+    this.el = h("div", { class: "pane", "data-pane": String(this.id) }, this.head, termHost, this.badge, resize);
 
     const cfg = host.config();
     this.term = new Terminal({
@@ -291,6 +377,16 @@ export class TerminalPane {
 
   focus(): void {
     this.term.focus();
+  }
+
+  setHeader(st: HeaderState): void {
+    if (this.headTitle.textContent !== st.title) this.headTitle.textContent = st.title;
+    this.headPips.replaceChildren(
+      ...(st.group && st.group[1] > 1 ? Array.from({ length: st.group[1] }, (_, i) => h("span", { class: i === st.group![0] ? "pip on" : "pip" })) : []),
+    );
+    const ok = st.status == null || st.status === 0;
+    this.headStatus.textContent = ok ? "✓" : `✗ ${st.status}`;
+    this.headStatus.classList.toggle("bad", !ok);
   }
 
   get alive(): boolean {

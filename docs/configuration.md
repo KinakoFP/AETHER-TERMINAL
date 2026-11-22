@@ -85,15 +85,23 @@ Le plus simple : dans appearance.toml, `mode = "tiling"` (ou **Ctrl+Shift+A ›
 Mode bureau en tuiles**). Valable pour **tous les thèmes**, comme sous Arch avec
 Hyprland :
 
-- fenêtres flottantes et transparentes (35 % par défaut, `window.opacity` pour
-  changer), écart avec le bord, pas de cadre Windows, fenêtre agrandie ;
-- le thème garde ses couleurs mais n'impose plus ni opacité ni effet ; Mica
+- **rien autour des fenêtres** : ni barre d'onglets, ni barre d'état, ni
+  boutons ; pas de cadre Windows, fenêtre agrandie ;
+- fenêtres transparentes (35 % par défaut, `window.opacity` pour changer) ; le
+  thème garde ses couleurs mais n'impose plus ni opacité ni effet ; Mica
   (opaque) est remplacé par « aucun » ;
-- barre façon Waybar : espaces en pastilles (l'actif est allongé), CPU,
-  mémoire, heure et date ; pas de boutons de fenêtre ;
+- chaque fenêtre a son **en-tête** `[ ▒ Λ ⌂ dossier ●○ ▒  ⠿  ▒ ✓ ▒ ✕ ]` :
+  dossier, place dans le groupe, **zone vide pour la tenir**, statut de la
+  dernière commande, fermer ;
+- **groupées à la création** : Alt+D / Alt+Shift+D ajoutent une fenêtre au
+  groupe de l'espace ; **indépendantes ensuite** : tirer l'en-tête par la zone
+  vide (ou **Alt+V**) la détache, elle flotte au-dessus, se déplace et se
+  redimensionne par son coin ; la reposer sur l'en-tête d'une fenêtre du groupe
+  (ou Alt+V) l'y fait rentrer. Double-clic sur la zone vide : zoom ;
 - **Ctrl+Q** ferme la fenêtre active (et Aether si c'était la dernière),
-  `exit` aussi ; **Ctrl+1…9** va à l'espace n et le crée s'il n'existe pas ;
-  Alt+D / Alt+Shift+D divisent, Alt+flèches changent de fenêtre.
+  `exit` aussi ; **Ctrl+1…9** va à l'espace n et le crée s'il n'existe pas,
+  son numéro s'affiche au centre une demi-seconde ; Alt+flèches changent de
+  fenêtre. L'heure et le système : `aeclock`, `aesys`.
 
 `mode = "classic"` (ou Ctrl+Shift+A › Fenêtre classique) remet la barre
 d'onglets et les boutons. `[topbar] enabled = false` dans main.toml retire
@@ -123,11 +131,15 @@ Dans les styles translucides,
 Aether retire aussi la bordure de 1 px et l'ombre que Windows dessine autour
 de la fenêtre : les panneaux flottent directement sur le fond d'écran.
 
-Sans éditer de fichier : **Ctrl+Shift+A** ouvre le menu Apparence (style des
-fenêtres, opacité, effet, barre du haut, ligne de commande) et
-**Ctrl+Alt+↑ / ↓** rend les fenêtres plus opaques / plus transparentes. Le
-pourcentage est affiché dans la barre d'état (cliquer dessus ouvre le menu).
-Ces réglages sont écrits dans appearance.toml et main.toml.
+Sans éditer de fichier : **Ctrl+Shift+A** ouvre le panneau Apparence (aussi
+par clic droit sur l'en-tête d'une fenêtre, ou le bouton ◐ de la barre
+d'état) : des vignettes pour le mode, le style des fenêtres et l'effet, des
+curseurs pour l'opacité, les coins et l'écart, la ligne de commande, un aperçu
+et le résumé des choix. Chaque choix s'applique tout de suite ; « Revenir à
+l'ouverture » annule les changements faits depuis l'ouverture du panneau.
+**Ctrl+Alt+↑ / ↓** rend aussi les fenêtres plus opaques / plus transparentes
+sans ouvrir le panneau. Ces réglages sont écrits dans appearance.toml et
+main.toml.
 
 Avec `effect = "mica"`, Windows dessine un fond **opaque** teinté derrière
 les fenêtres : aucune transparence ne se voit. Régler l'opacité depuis Aether

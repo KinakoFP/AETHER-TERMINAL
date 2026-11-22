@@ -43,6 +43,7 @@ export const ACTION_IDS = [
   "pane.switcher",
   "pane.zoom",
   "pane.close.others",
+  "pane.float.toggle",
   "palette.toggle",
   "search.toggle",
   "clipboard.copy",

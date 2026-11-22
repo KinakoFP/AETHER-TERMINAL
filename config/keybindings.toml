@@ -39,6 +39,8 @@
 "alt+o" = "pane.focus.last"
 "alt+s" = "pane.switcher"
 "alt+z" = "pane.zoom"
+# Comme « togglefloating » sous Hyprland : la fenêtre sort du groupe et flotte, ou y revient.
+"alt+v" = "pane.float.toggle"
 "alt+shift+right" = "pane.swap.next"
 "alt+1" = "pane.focus.1"
 "alt+2" = "pane.focus.2"

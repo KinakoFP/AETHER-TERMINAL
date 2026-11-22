@@ -152,6 +152,10 @@
     "title": "Fermer les autres panneaux"
   },
   {
+    "id": "pane.float.toggle",
+    "title": "Détacher la fenêtre du groupe / la regrouper"
+  },
+  {
     "id": "palette.toggle",
     "title": "Palette de commandes"
   },

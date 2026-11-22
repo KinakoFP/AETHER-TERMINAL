@@ -103,7 +103,7 @@ Windows et Linux et publie l'exécutable et les installateurs en artefacts.
 | ✅ | Raccourcis configurables | validation, détection des doublons, AZERTY géré |
 | ✅ | Palette de commandes | recherche floue : commandes, profils, thèmes |
 | ✅ | Thèmes | 12 thèmes complets (palette + ligne de commande) + 8 palettes, + perso — [docs/themes.md](docs/themes.md) |
-| ✅ | Bureau en tuiles | `mode = "tiling"` pour tous les thèmes : fenêtres transparentes flottantes, barre façon Waybar (espaces, CPU, mémoire, heure), Ctrl+Q / `exit` ferment, Ctrl+1…9 espaces |
+| ✅ | Bureau en tuiles | `mode = "tiling"` pour tous les thèmes, façon Arch/Hyprland : aucune barre, en-tête par fenêtre avec zone de prise, fenêtres groupées à la création et détachables (glisser ou Alt+V), Ctrl+Q / `exit` ferment, Ctrl+1…9 espaces |
 | ✅ | Styles de fenêtre | solid, glass, brackets, neon, frost, outline ; opacité jusqu'à 5 % (Ctrl+Alt+↑/↓), gap, assombrissement des panneaux inactifs ; barre du haut `pills` ; menu Apparence Ctrl+Shift+A — [configuration](docs/configuration.md#bureau-en-tuiles) |
 | ✅ | `aethemes config` | sélecteur plein écran dans le shell : aperçu, ↑ ↓, confirmation `[O/n]` |
 | ✅ | Studio de thème | `Ctrl+Shift+E` : fond, opacité, effet, syntaxe, ligne de commande, curseur, 16 couleurs, interface ; aperçu exact ; enregistrement dans `themes/custom/` |

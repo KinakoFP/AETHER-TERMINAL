@@ -12,7 +12,6 @@ export type LookValue = string | number | boolean;
 
 /** Change des réglages d'apparence (appearance.toml / main.toml) en une fois ; la config est rechargée. */
 export const setAppearance = (entries: [string, LookValue][]) => invoke<void>("set_appearance", { entries });
-export const systemStats = () => invoke<{ cpu: number; memory: number }>("system_stats");
 export const openConfigDir = () => invoke<void>("open_config_dir");
 
 /** Thème sans le champ calculé `builtin` (refusé par le schéma Rust). */

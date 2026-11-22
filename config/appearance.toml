@@ -10,10 +10,10 @@ theme = "aether"
 
 # Mode d'affichage, pour tous les thèmes :
 #   "classic"  fenêtre avec barre d'onglets et boutons
-#   "tiling"   bureau en tuiles façon Arch/Hyprland : fenêtres flottantes et
-#              transparentes sur le fond d'écran, barre façon Waybar (espaces,
-#              CPU, mémoire, heure), pas de cadre, Ctrl+Q ferme la fenêtre active,
-#              Ctrl+1…9 change d'espace. Le thème garde ses couleurs mais
+#   "tiling"   bureau en tuiles façon Arch/Hyprland : rien autour des fenêtres
+#              (ni barre ni cadre), un en-tête par fenêtre avec une zone pour la
+#              tenir, fenêtres groupées à la création et détachables (glisser
+#              l'en-tête ou Alt+V), Ctrl+Q ferme, Ctrl+1…9 change d'espace. Le thème garde ses couleurs mais
 #              n'impose plus ni opacité ni effet (0.35 et aucun par défaut).
 # Basculer sans éditer : Ctrl+Shift+A › Mode.
 mode = "classic"

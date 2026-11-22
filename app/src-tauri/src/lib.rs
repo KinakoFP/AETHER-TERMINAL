@@ -42,8 +42,6 @@ pub struct AppState {
     /// Fichiers déjà sauvegardés pendant cette session (réglages d'apparence
     /// changés depuis l'interface : une sauvegarde par fichier, pas à chaque cran).
     backed_up: std::sync::Mutex<std::collections::HashSet<String>>,
-    /// Mesures système de la barre du bureau en tuiles (créées au premier appel).
-    sys: std::sync::Mutex<Option<sysinfo::System>>,
 }
 
 /// Empreinte du contenu de tous les fichiers .toml de config/ et themes/.
@@ -397,28 +395,6 @@ fn set_appearance(app: AppHandle, state: State<'_, AppState>, entries: Vec<(Stri
     Ok(())
 }
 
-#[derive(Serialize)]
-struct SystemStats {
-    /// Charge CPU moyenne, 0–100.
-    cpu: f32,
-    /// Mémoire utilisée, 0–100.
-    memory: f32,
-}
-
-/// CPU et mémoire pour la barre du bureau en tuiles (appelé toutes les quelques secondes).
-#[tauri::command]
-fn system_stats(state: State<'_, AppState>) -> SystemStats {
-    use sysinfo::{CpuRefreshKind, MemoryRefreshKind, RefreshKind, System};
-    let mut guard = state.sys.lock().unwrap();
-    let sys = guard.get_or_insert_with(|| {
-        System::new_with_specifics(RefreshKind::nothing().with_cpu(CpuRefreshKind::nothing().with_cpu_usage()).with_memory(MemoryRefreshKind::nothing().with_ram()))
-    });
-    sys.refresh_cpu_usage();
-    sys.refresh_memory();
-    let total = sys.total_memory().max(1) as f32;
-    SystemStats { cpu: sys.global_cpu_usage(), memory: sys.used_memory() as f32 / total * 100.0 }
-}
-
 /// Aperçu exact du prompt d'un thème (brouillon du Studio), en séquences ANSI.
 #[tauri::command]
 fn preview_prompt(theme: aether_config::Theme, columns: Option<usize>, failed: Option<bool>) -> String {
@@ -545,7 +521,6 @@ pub fn run() {
         errors: RwLock::new(errors),
         fingerprint: std::sync::Mutex::new(0),
         backed_up: std::sync::Mutex::new(std::collections::HashSet::new()),
-        sys: std::sync::Mutex::new(None),
     };
     *state.fingerprint.lock().unwrap() = fingerprint(&state.paths);
     *state.current.write().unwrap() = state.snapshot_for(config);
@@ -572,7 +547,6 @@ pub fn run() {
             kill_session,
             set_theme,
             set_appearance,
-            system_stats,
             preview_prompt,
             save_theme,
             open_config_dir,

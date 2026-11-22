@@ -45,11 +45,12 @@ Alt+1…9 est aussi l'argument numérique de Readline et PSReadLine, et Alt+D
 | `pane.focus.1` … `pane.focus.9` | Alt+1 … Alt+9 | Aller au panneau n (numéro affiché dans son coin) |
 | `pane.focus.last` | Alt+O | Revenir au panneau précédent |
 | `pane.switcher` | Alt+S | Sélecteur : tous les panneaux de tous les onglets, recherche floue |
+| `pane.float.toggle` | Alt+V | Bureau en tuiles : détacher la fenêtre du groupe (elle flotte) ou l'y remettre |
 | `pane.zoom` | Alt+Z | Afficher le panneau seul dans l'onglet (Alt+Z pour revenir) |
 | `pane.focus.next` / `pane.focus.prev` | Alt+PageDown / Alt+PageUp | Panneau suivant / précédent dans l'ordre |
 | `pane.swap.next` | Alt+Shift+→ | Échanger avec le panneau suivant |
 | `palette.toggle` | Ctrl+Shift+P | Palette de commandes |
-| `appearance.menu` | Ctrl+Shift+A | Apparence : style des fenêtres, opacité, effet, barres |
+| `appearance.menu` | Ctrl+Shift+A | Panneau Apparence : mode, style des fenêtres, opacité, effet, coins, écart, ligne de commande, avec aperçu |
 | `window.opacity.increase` / `decrease` | Ctrl+Alt+↑ / Ctrl+Alt+↓ | Fenêtres plus opaques / plus transparentes (5 % par cran) |
 | `search.toggle` | Ctrl+Shift+F | Rechercher dans la sortie |
 | `clipboard.copy` / `clipboard.paste` | Ctrl+C ou Ctrl+Shift+C / Ctrl+V ou Ctrl+Shift+V | Copier (si sélection) / coller |

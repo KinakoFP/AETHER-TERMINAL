@@ -114,8 +114,7 @@ export function applyAppearance(config: Config, override?: Theme): Theme {
   root.dataset.wstyle = w.style;
   root.dataset.mode = tiling ? "tiling" : "classic";
   root.dataset.focus = w.style === "neon" ? "glow" : (w.focus ?? "accent");
-  // Bureau en tuiles : barre façon Waybar, quel que soit topbar.style.
-  root.dataset.topbar = tiling ? "arch" : (config.main.topbar.style ?? "tabs");
+  root.dataset.topbar = config.main.topbar.style ?? "tabs";
   root.classList.toggle("corner-marks", w.style === "brackets" || !!w.corner_marks);
   root.classList.toggle("no-anim", !config.animations.enabled);
   return theme;
