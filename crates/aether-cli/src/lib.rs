@@ -9,6 +9,7 @@ pub use aether_prompt::{active_theme, load_config, strip_ansi};
 
 pub mod data;
 pub mod fuzzy;
+pub mod help;
 pub mod picker;
 pub mod tui;
 

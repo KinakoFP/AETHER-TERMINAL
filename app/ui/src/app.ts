@@ -7,9 +7,11 @@ import * as ipc from "./ipc";
 import { KeyMap, prettyChord } from "./keys";
 import {
   clampRatio,
+  cascade,
   cycle,
   leaf,
   moveItem,
+  movePane,
   neighbor,
   panes as paneOrder,
   removePane,
@@ -38,9 +40,21 @@ interface Tab {
   last: number | null;
   /** Panneau affiché seul (Alt+Z), ou null. */
   zoomed: number | null;
-  /** Fenêtres détachées du groupe (bureau en tuiles) et leur position dans l'onglet. */
+  /** Fenêtres détachées du groupe et leur position dans l'onglet. */
   floating: Map<number, Rect>;
+  /**
+   * Mode libre (Alt+V) : toutes les fenêtres sont détachées et se placent où
+   * l'on veut. L'arbre `root` garde leur ordre pour pouvoir les regrouper.
+   */
+  free: boolean;
+  /** Position avant « plein onglet » (double-clic sur l'en-tête en mode libre). */
+  restore: Map<number, Rect>;
   view: HTMLDivElement;
+}
+
+/** Fenêtre rangée dans le groupe (et non détachée seule). */
+function inTree(tab: Tab, id: number): boolean {
+  return paneOrder(tab.root).includes(id);
 }
 
 let floatZ = 10;
@@ -62,6 +76,7 @@ export class App implements PaneHost {
   private win = getCurrentWindow();
 
   private topbar = document.getElementById("topbar") as HTMLDivElement;
+  private miniBar = document.getElementById("win-mini") as HTMLDivElement;
   private tabStrip = document.getElementById("tabs") as HTMLDivElement;
   private workspace = document.getElementById("workspace") as HTMLDivElement;
   private statusbar = document.getElementById("statusbar") as HTMLDivElement;
@@ -151,6 +166,8 @@ export class App implements PaneHost {
     this.topbar.hidden = tiling || !cfg.main.topbar.enabled;
     this.statusbar.hidden = tiling || !cfg.main.statusbar.enabled;
     document.body.classList.toggle("no-topbar", this.topbar.hidden);
+    // Sans barre, la bande du haut garde réduire / agrandir / fermer à portée.
+    this.miniBar.hidden = !this.topbar.hidden;
     for (const p of this.allPanes()) p.applyConfig(cfg);
     this.renderTabs();
     this.renderStatus();
@@ -221,21 +238,29 @@ export class App implements PaneHost {
     const tab = this.tabOf(pane);
     if (!tab) return;
     this.onPaneFocus(pane);
-    const floating = tab.floating.has(pane.id);
+    const loose = !tab.free && tab.floating.has(pane.id);
     const chord = (a: string) => {
       const c = this.keys.chordFor(a);
       return c ? prettyChord(c) : "";
     };
-    popupMenu(
-      { x: e.clientX, y: e.clientY },
-      [
-        { label: floating ? "Remettre dans le groupe" : "Détacher du groupe", hint: chord("pane.float.toggle"), run: () => this.run("pane.float.toggle") },
-        { label: "Zoom", hint: chord("pane.zoom"), run: () => this.onHeaderZoom(pane) },
-        { label: "Diviser à droite", hint: chord("pane.split.vertical"), run: () => this.run("pane.split.vertical") },
-        { label: "Apparence…", hint: chord("appearance.menu"), run: () => this.run("appearance.menu") },
-        { label: "Fermer", hint: chord("pane.close"), run: () => this.onHeaderClose(pane) },
-      ],
+    const order = paneOrder(tab.root);
+    const pos = order.indexOf(pane.id);
+    const items: { label: string; hint?: string; run: () => void }[] = [
+      { label: tab.free ? "Regrouper toutes les fenêtres" : "Détacher toutes les fenêtres", hint: chord("pane.float.toggle"), run: () => this.run("pane.float.toggle") },
+    ];
+    if (!tab.free) items.push({ label: loose ? "Remettre dans le groupe" : "Détacher celle-ci seulement", hint: chord("pane.float.one"), run: () => this.run("pane.float.one") });
+    if (!tab.free) items.push({ label: "Zoom", hint: chord("pane.zoom"), run: () => this.onHeaderZoom(pane) });
+    if (tab.free) items.push({ label: "Remplir l'onglet / revenir", run: () => this.onHeaderZoom(pane) });
+    if (pos >= 0 && order.length > 1) {
+      if (pos > 0) items.push({ label: "Mettre en première position", hint: chord("pane.moveto.1"), run: () => this.movePaneTo(tab, pane.id, 0) });
+      if (pos < order.length - 1) items.push({ label: "Mettre en dernière position", run: () => this.movePaneTo(tab, pane.id, order.length - 1) });
+    }
+    items.push(
+      { label: "Diviser à droite", hint: chord("pane.split.vertical"), run: () => this.run("pane.split.vertical") },
+      { label: "Apparence…", hint: chord("appearance.menu"), run: () => this.run("appearance.menu") },
+      { label: "Fermer", hint: chord("pane.close"), run: () => this.onHeaderClose(pane) },
     );
+    popupMenu({ x: e.clientX, y: e.clientY }, items);
   }
 
   onHeaderClose(pane: TerminalPane): void {
@@ -244,7 +269,25 @@ export class App implements PaneHost {
 
   onHeaderZoom(pane: TerminalPane): void {
     const tab = this.tabOf(pane);
-    if (!tab || tab.floating.has(pane.id) || tab.panes.size < 2) return;
+    if (!tab) return;
+    if (tab.free) {
+      // Mode libre : double-clic = remplir l'onglet, puis revenir à sa place.
+      const rect = tab.floating.get(pane.id);
+      if (!rect) return;
+      const before = tab.restore.get(pane.id);
+      if (before) {
+        Object.assign(rect, before);
+        tab.restore.delete(pane.id);
+      } else {
+        tab.restore.set(pane.id, { ...rect });
+        const v = tab.view.getBoundingClientRect();
+        Object.assign(rect, { x: 0, y: 0, w: Math.round(v.width), h: Math.round(v.height) });
+      }
+      pane.el.style.zIndex = String(++floatZ);
+      this.placeFloating(pane, rect);
+      return;
+    }
+    if (tab.floating.has(pane.id) || tab.panes.size < 2) return;
     tab.active = pane.id;
     this.run("pane.zoom");
   }
@@ -255,6 +298,8 @@ export class App implements PaneHost {
     if (!tab) return;
     const start = { x: e.clientX, y: e.clientY };
     let rect: Rect | null = tab.floating.get(pane.id) ?? null;
+    // Fenêtre prise dans le groupe : la reposer sur une autre la met à sa place.
+    const before = rect ? null : tab.root;
     let moving = false;
     let off = { x: 0, y: 0 };
     let target: TerminalPane | null = null;
@@ -292,7 +337,7 @@ export class App implements PaneHost {
       const under = document.elementFromPoint(ev.clientX, ev.clientY)?.closest(".pane-head")?.closest<HTMLElement>(".pane");
       const id = under ? Number(under.dataset.pane) : NaN;
       const t = tab.panes.get(id);
-      setTarget(t && t !== pane && !tab.floating.has(id) ? t : null);
+      setTarget(t && t !== pane && !tab.free && !tab.floating.has(id) ? t : null);
     };
     const stop = () => {
       document.removeEventListener("mousemove", move);
@@ -304,7 +349,17 @@ export class App implements PaneHost {
       stop();
       const t = target;
       setTarget(null);
-      if (moving && t) this.regroup(tab, pane, t.id);
+      if (moving && t) {
+        if (before) {
+          // Elle prend la position de la fenêtre visée (1 → 5, etc.).
+          tab.floating.delete(pane.id);
+          const to = paneOrder(before).indexOf(t.id);
+          tab.root = movePane(before, pane.id, to);
+          tab.active = pane.id;
+          this.renderLayout(tab);
+        } else this.regroup(tab, pane, t.id);
+      }
+      if (moving) tab.restore.delete(pane.id);
       pane.focus();
     };
     document.addEventListener("mousemove", move);
@@ -315,6 +370,7 @@ export class App implements PaneHost {
     const tab = this.tabOf(pane);
     const rect = tab?.floating.get(pane.id);
     if (!tab || !rect) return;
+    tab.restore.delete(pane.id);
     const start = { x: e.clientX, y: e.clientY, w: rect.w, h: rect.h };
     const move = (ev: MouseEvent) => {
       rect.w = Math.max(260, start.w + ev.clientX - start.x);
@@ -361,10 +417,15 @@ export class App implements PaneHost {
     return tab.last != null && tiled.includes(tab.last) ? tab.last : tiled[0];
   }
 
-  private toggleFloat(): void {
+  /** Détache (ou regroupe) seulement la fenêtre active. */
+  private floatOne(): void {
     const tab = this.tabs[this.activeTab];
     const pane = this.activePane();
     if (!tab || !pane) return;
+    if (tab.free) {
+      toast("Mode libre : toutes les fenêtres sont déjà détachées (Alt+V pour regrouper).", "info", 2200);
+      return;
+    }
     if (tab.floating.has(pane.id)) {
       this.regroup(tab, pane, this.tiledAnchor(tab));
       return;
@@ -378,6 +439,73 @@ export class App implements PaneHost {
     const hgt = Math.round(v.height * 0.55);
     this.floatPane(tab, pane, { x: Math.round((v.width - w) / 2), y: Math.round((v.height - hgt) / 2), w, h: hgt });
     pane.focus();
+  }
+
+  /**
+   * Alt+V : détache toutes les fenêtres de l'onglet à l'endroit où elles sont,
+   * pour les déplacer et les redimensionner librement ; Alt+V à nouveau les
+   * regroupe dans l'ordre (que l'on change avec Alt+Shift+1…9).
+   */
+  private toggleFree(): void {
+    const tab = this.tabs[this.activeTab];
+    if (!tab) return;
+    if (tab.free) {
+      tab.free = false;
+      tab.floating.clear();
+      tab.restore.clear();
+      this.renderLayout(tab);
+      tab.panes.get(tab.active)?.focus();
+      return;
+    }
+    if (tab.zoomed != null) {
+      tab.zoomed = null;
+      this.renderLayout(tab);
+    }
+    const view = tab.view.getBoundingClientRect();
+    const gap = 4;
+    const rects = new Map<number, Rect>();
+    for (const id of paneOrder(tab.root)) {
+      const r = tab.panes.get(id)!.el.getBoundingClientRect();
+      rects.set(id, {
+        x: Math.round(r.left - view.left + gap),
+        y: Math.round(r.top - view.top + gap),
+        w: Math.max(260, Math.round(r.width - 2 * gap)),
+        h: Math.max(150, Math.round(r.height - 2 * gap)),
+      });
+    }
+    // Les fenêtres déjà détachées gardent leur place et rejoignent l'ordre.
+    for (const [id, r] of tab.floating) {
+      if (inTree(tab, id)) continue;
+      const order = paneOrder(tab.root);
+      tab.root = splitPane(tab.root, order[order.length - 1], id, "row");
+      rects.set(id, r);
+    }
+    tab.floating = rects;
+    tab.restore.clear();
+    tab.free = true;
+    if (tab.panes.size === 1) toast("Fenêtre détachée : tenez l'en-tête pour la déplacer, le coin pour la redimensionner. Alt+V pour la remettre.", "info", 3500);
+    this.renderLayout(tab);
+    tab.panes.get(tab.active)?.focus();
+  }
+
+  /** Met une fenêtre à la position `to` (0 = première) de l'ordre du groupe. */
+  private movePaneTo(tab: Tab, id: number, to: number): void {
+    const order = paneOrder(tab.root);
+    if (!order.includes(id)) {
+      toast("Fenêtre détachée seule : remettez-la dans le groupe d'abord.", "info", 2000);
+      return;
+    }
+    const target = Math.min(Math.max(0, to), order.length - 1);
+    if (order.indexOf(id) === target) return;
+    tab.root = movePane(tab.root, id, target);
+    this.renderLayout(tab);
+    tab.panes.get(tab.active)?.focus();
+    this.flashWorkspace(target + 1, `fenêtre → ${target + 1}`);
+  }
+
+  private moveActiveTo(n: number): void {
+    const tab = this.tabs[this.activeTab];
+    if (tab) this.movePaneTo(tab, tab.active, n - 1);
   }
 
   /** Titre court de l'en-tête : les deux derniers dossiers. */
@@ -401,10 +529,10 @@ export class App implements PaneHost {
   }
 
   /** Numéro d'espace affiché au centre une demi-seconde (il n'y a pas de barre). */
-  private flashWorkspace(n: number): void {
-    if (!isTiling(this.config())) return;
+  private flashWorkspace(n: number, label?: string): void {
+    if (!label && !isTiling(this.config())) return;
     document.querySelector(".ws-flash")?.remove();
-    const el = h("div", { class: "ws-flash", role: "status" }, String(n));
+    const el = h("div", { class: "ws-flash", role: "status", "aria-label": label ?? `espace ${n}` }, String(n));
     document.body.append(el);
     window.setTimeout(() => el.remove(), 700);
   }
@@ -452,7 +580,17 @@ export class App implements PaneHost {
     },
     "pane.focus.next": () => this.focusCycle(1),
     "pane.focus.prev": () => this.focusCycle(-1),
-    "pane.swap.next": () => this.swapNext(),
+    "pane.swap.next": () => this.swapNext(1),
+    "pane.swap.prev": () => this.swapNext(-1),
+    "pane.moveto.1": () => this.moveActiveTo(1),
+    "pane.moveto.2": () => this.moveActiveTo(2),
+    "pane.moveto.3": () => this.moveActiveTo(3),
+    "pane.moveto.4": () => this.moveActiveTo(4),
+    "pane.moveto.5": () => this.moveActiveTo(5),
+    "pane.moveto.6": () => this.moveActiveTo(6),
+    "pane.moveto.7": () => this.moveActiveTo(7),
+    "pane.moveto.8": () => this.moveActiveTo(8),
+    "pane.moveto.9": () => this.moveActiveTo(9),
     "pane.focus.left": () => this.focusDirection("left"),
     "pane.focus.right": () => this.focusDirection("right"),
     "pane.focus.up": () => this.focusDirection("up"),
@@ -474,12 +612,18 @@ export class App implements PaneHost {
     "pane.zoom": () => {
       const tab = this.tabs[this.activeTab];
       if (!tab || tab.panes.size < 2) return;
+      if (tab.free) {
+        const p = tab.panes.get(tab.active);
+        if (p) this.onHeaderZoom(p);
+        return;
+      }
       tab.zoomed = tab.zoomed === tab.active ? null : tab.active;
       this.renderLayout(tab);
       tab.panes.get(tab.active)?.focus();
     },
     "pane.close.others": () => this.closeOthers(),
-    "pane.float.toggle": () => this.toggleFloat(),
+    "pane.float.toggle": () => this.toggleFree(),
+    "pane.float.one": () => this.floatOne(),
     "palette.toggle": () => (this.palette.open ? this.palette.close() : this.showPalette()),
     "search.toggle": () => {
       const p = this.activePane();
@@ -510,6 +654,8 @@ export class App implements PaneHost {
     "window.toggle-fullscreen": async () => {
       await this.win.setFullscreen(!(await this.win.isFullscreen()));
     },
+    "window.toggle-maximize": () => this.toggleMaximize(),
+    "window.minimize": () => this.win.minimize(),
     "profile.menu": () => this.showPalette("profile"),
     "theme.menu": () => this.showPalette("theme"),
     "appearance.menu": () => (this.look.open ? this.look.close() : this.look.show()),
@@ -554,6 +700,8 @@ export class App implements PaneHost {
       last: null,
       zoomed: null,
       floating: new Map(),
+      free: false,
+      restore: new Map(),
       view: h("div", { class: "tab-view" }),
     };
     this.tabs.push(tab);
@@ -621,8 +769,15 @@ export class App implements PaneHost {
     const pane = new TerminalPane(this, profileId ?? current.profile?.id ?? null, current.cwd);
     tab.panes.set(pane.id, pane);
     // Une nouvelle fenêtre rejoint toujours le groupe (même créée depuis une fenêtre indépendante).
-    const anchor = tab.floating.has(current.id) ? this.tiledAnchor(tab) : current.id;
+    const anchor = inTree(tab, current.id) ? current.id : this.tiledAnchor(tab);
     tab.root = splitPane(tab.root, anchor, pane.id, dir);
+    if (tab.free) {
+      // Mode libre : la nouvelle fenêtre apparaît décalée de celle d'où elle vient.
+      const v = tab.view.getBoundingClientRect();
+      const from = tab.floating.get(current.id) ?? { x: 20, y: 20, w: Math.round(v.width * 0.5), h: Math.round(v.height * 0.5) };
+      tab.floating.set(pane.id, cascade(from, { width: v.width, height: v.height }));
+      pane.el.style.zIndex = String(++floatZ);
+    }
     tab.last = tab.active;
     tab.active = pane.id;
     tab.zoomed = null;
@@ -652,7 +807,8 @@ export class App implements PaneHost {
       return this.closeTab(this.tabs.indexOf(tab), this.tabs.length === 1 && !isTiling(this.config()));
     }
     this.searchBar.close();
-    if (tab.floating.delete(pane.id)) {
+    tab.restore.delete(pane.id);
+    if (tab.floating.delete(pane.id) && !inTree(tab, pane.id)) {
       tab.panes.delete(pane.id);
       pane.dispose();
       tab.active = this.tiledAnchor(tab);
@@ -732,6 +888,8 @@ export class App implements PaneHost {
     }
     tab.root = leaf(tab.active);
     tab.floating.clear();
+    tab.restore.clear();
+    tab.free = false;
     tab.last = null;
     tab.zoomed = null;
     this.renderLayout(tab);
@@ -760,17 +918,25 @@ export class App implements PaneHost {
     this.palette.show(items, "Aller à la fenêtre… (nom, dossier, numéro)");
   }
 
-  private swapNext(): void {
+  /** Échange la fenêtre active avec la suivante (ou la précédente) : place et position. */
+  private swapNext(step: 1 | -1): void {
     const tab = this.tabs[this.activeTab];
-    if (!tab || tab.panes.size < 2) return;
-    const other = cycle(tab.root, tab.active, 1);
+    if (!tab || tab.panes.size < 2 || !inTree(tab, tab.active)) return;
+    const other = cycle(tab.root, tab.active, step);
+    if (other === tab.active) return;
     tab.root = swapPanes(tab.root, tab.active, other);
+    const a = tab.floating.get(tab.active);
+    const b = tab.floating.get(other);
+    if (tab.free && a && b) {
+      tab.floating.set(tab.active, b);
+      tab.floating.set(other, a);
+    }
     this.renderLayout(tab);
     tab.panes.get(tab.active)?.focus();
   }
 
   private markActivePane(tab: Tab): void {
-    const order = [...paneOrder(tab.root), ...tab.floating.keys()];
+    const order = [...new Set([...paneOrder(tab.root), ...tab.floating.keys()])];
     this.updateHeaders(tab);
     for (const p of tab.panes.values()) {
       p.el.classList.toggle("active", p.id === tab.active);
@@ -813,7 +979,7 @@ export class App implements PaneHost {
       };
       return container;
     };
-    if (tab.zoomed != null && !tab.panes.has(tab.zoomed)) tab.zoomed = null;
+    if (tab.zoomed != null && (tab.free || !tab.panes.has(tab.zoomed))) tab.zoomed = null;
     // Les fenêtres du groupe ne gardent pas de position ; les indépendantes flottent par-dessus.
     for (const [id, p] of tab.panes) {
       const r = tab.floating.get(id);
@@ -822,9 +988,11 @@ export class App implements PaneHost {
       else Object.assign(p.el.style, { left: "", top: "", width: "", height: "", zIndex: "" });
     }
     const floats = [...tab.floating.keys()].map((id) => tab.panes.get(id)!.el);
-    if (tab.zoomed != null) tab.view.replaceChildren(tab.panes.get(tab.zoomed)!.el);
+    if (tab.free) tab.view.replaceChildren(...floats);
+    else if (tab.zoomed != null) tab.view.replaceChildren(tab.panes.get(tab.zoomed)!.el);
     else tab.view.replaceChildren(build(tab.root), ...floats);
-    tab.view.classList.toggle("single", tab.panes.size === 1);
+    tab.view.classList.toggle("free", tab.free);
+    tab.view.classList.toggle("single", tab.panes.size === 1 && !tab.free);
     tab.view.classList.toggle("zoomed", tab.zoomed != null);
     this.markActivePane(tab);
     for (const p of tab.panes.values()) p.queueFit();
@@ -845,13 +1013,35 @@ export class App implements PaneHost {
     btn("btn-min", () => void this.win.minimize());
     btn("btn-max", () => void this.win.toggleMaximize());
     btn("btn-close", () => void this.win.close());
+    btn("wm-min", () => void this.win.minimize());
+    btn("wm-max", () => void this.toggleMaximize());
+    btn("wm-close", () => void this.win.close());
+    // Révélée quand la souris touche le haut de la fenêtre (plus fiable que :hover seul).
+    document.addEventListener("mousemove", (e) => {
+      if (this.miniBar.hidden || document.body.classList.contains("dragging-window")) return;
+      const show = this.miniBar.classList.contains("show") ? e.clientY < 34 : e.clientY < 6;
+      this.miniBar.classList.toggle("show", show);
+    });
+    document.documentElement.addEventListener("mouseleave", () => this.miniBar.classList.remove("show"));
+    this.miniBar.addEventListener("dblclick", (e) => {
+      if (!(e.target as HTMLElement).closest("button")) void this.toggleMaximize();
+    });
     // Les boutons ne prennent pas le focus au clic : le terminal le garde.
-    for (const bar of [this.topbar, this.statusbar]) {
+    for (const bar of [this.topbar, this.statusbar, this.miniBar]) {
       bar.addEventListener("mousedown", (e) => {
         if ((e.target as HTMLElement).closest("button")) e.preventDefault();
       });
     }
-    document.getElementById("drag-zone")!.addEventListener("dblclick", () => void this.win.toggleMaximize());
+    document.getElementById("drag-zone")!.addEventListener("dblclick", () => void this.toggleMaximize());
+  }
+
+  /** Agrandir, ou remettre la fenêtre en petit (même en bureau en tuiles). */
+  private async toggleMaximize(): Promise<void> {
+    if (await this.win.isFullscreen()) await this.win.setFullscreen(false);
+    if (await this.win.isMaximized()) {
+      await this.win.unmaximize();
+      toast("Fenêtre réduite : tenez le haut pour la déplacer, les bords pour la redimensionner. Alt+M pour l'agrandir.", "info", 3200);
+    } else await this.win.maximize();
   }
 
   private profileMenu(anchor: HTMLElement): void {

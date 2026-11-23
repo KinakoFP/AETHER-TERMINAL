@@ -104,3 +104,32 @@ export function neighbor(rects: Map<number, Rect>, current: number, dir: Directi
   }
   return best?.id ?? null;
 }
+
+/** Même disposition, mais les panneaux sont placés dans `order` (ordre de lecture). */
+export function relabel(node: LayoutNode, order: number[]): LayoutNode {
+  let i = 0;
+  const walk = (n: LayoutNode): LayoutNode => (n.type === "leaf" ? leaf(order[i++] ?? n.pane) : { ...n, a: walk(n.a), b: walk(n.b) });
+  return walk(node);
+}
+
+/**
+ * Déplace un panneau à la position `to` (0 = premier) ; les autres glissent
+ * d'un rang. La disposition (tailles, découpes) ne change pas : seuls les
+ * panneaux changent de place. Ex. 5 panneaux, le 1ᵉʳ vers la 5ᵉ place :
+ * [1,2,3,4,5] → [2,3,4,5,1].
+ */
+export function movePane(node: LayoutNode, id: number, to: number): LayoutNode {
+  const list = panes(node);
+  const from = list.indexOf(id);
+  if (from < 0) return node;
+  return relabel(node, moveItem(list, from, to));
+}
+
+/** Position décalée pour une nouvelle fenêtre libre (en cascade, dans la zone). */
+export function cascade(from: Rect, area: { width: number; height: number }, step = 28): Rect {
+  let x = from.x + step;
+  let y = from.y + step;
+  if (x + from.w > area.width) x = Math.max(0, step);
+  if (y + from.h > area.height) y = Math.max(0, step);
+  return { x, y, w: from.w, h: from.h };
+}

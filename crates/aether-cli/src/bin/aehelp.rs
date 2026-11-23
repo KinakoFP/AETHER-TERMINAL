@@ -1,284 +1,295 @@
-//! `aehelp` : quelques exemples concrets pour une commande, au lieu de la
-//! page de manuel entière (façon tldr). Hors ligne : les exemples sont
-//! fournis avec Aether.
+//! `aehelp` : l'aide d'Aether, hors ligne.
 //!
 //! ```text
-//! aehelp            liste des commandes connues
-//! aehelp <commande> ses exemples
+//! aehelp               tout ce qu'Aether ajoute, par thème, une phrase chacun
+//! aehelp <commande>    fiche d'une commande Aether (à quoi elle sert, exemples, touches)
+//!                      ou exemples pour une commande courante (git, tar, ssh…)
+//! aehelp raccourcis    tous les raccourcis de la fenêtre, lus dans ta configuration
+//! aehelp <mot>         commandes qui parlent de ce mot (« aehelp dossier »)
+//! aehelp --list        tous les noms connus
 //! ```
 
-use aether_cli::fuzzy;
+use aether_cli::help::{self, Entry, Group, Needs, ENTRIES, PAGES, SHORTCUT_GROUPS, SHORTCUT_WORDS};
 use aether_cli::tui::{bold, fg, Palette};
+use aether_cli::visible_width;
+use aether_config::{Config, PluginId};
 use std::io::Write;
 use std::process::ExitCode;
 
-struct Page {
-    names: &'static [&'static str],
-    about: &'static str,
-    examples: &'static [(&'static str, &'static str)],
+/// Réglages de l'utilisateur utiles à l'aide.
+struct Ctx {
+    pal: Palette,
+    config: Config,
+    j: String,
+    files: String,
+    history: String,
+    folders: String,
 }
 
-const PAGES: &[Page] = &[
-    Page {
-        names: &["git"],
-        about: "Gestion de versions.",
-        examples: &[
-            ("Voir ce qui a changé", "git status"),
-            ("Indexer un fichier, puis valider", "git add fichier && git commit -m \"message\""),
-            ("Créer une branche et y aller", "git switch -c ma-branche"),
-            ("Récupérer et fusionner la branche distante", "git pull"),
-            ("Annuler les modifications d'un fichier", "git restore fichier"),
-            ("Historique compact", "git log --oneline --graph -20"),
-            ("Mettre de côté son travail en cours", "git stash"),
-        ],
-    },
-    Page {
-        names: &["tar"],
-        about: "Archives .tar, .tar.gz, .tgz.",
-        examples: &[
-            ("Extraire une archive", "tar -xf archive.tar.gz"),
-            ("Extraire dans un dossier", "tar -xf archive.tar.gz -C dossier"),
-            ("Créer une archive compressée", "tar -czf archive.tar.gz dossier"),
-            ("Lister le contenu sans extraire", "tar -tf archive.tar.gz"),
-        ],
-    },
-    Page {
-        names: &["find"],
-        about: "Chercher des fichiers (Unix, Git Bash, WSL).",
-        examples: &[
-            ("Par nom, sous le dossier courant", "find . -name \"*.toml\""),
-            ("Seulement les dossiers", "find . -type d -name src"),
-            ("Modifiés depuis moins d'un jour", "find . -mtime -1"),
-            ("Supprimer les fichiers trouvés (attention)", "find . -name \"*.tmp\" -delete"),
-        ],
-    },
-    Page {
-        names: &["grep", "rg"],
-        about: "Chercher du texte dans des fichiers.",
-        examples: &[
-            ("Dans tous les fichiers, récursivement", "grep -rn \"motif\" ."),
-            ("Sans tenir compte de la casse", "grep -ri \"motif\" ."),
-            ("Seulement le nom des fichiers", "grep -rl \"motif\" ."),
-            ("Avec ripgrep, plus rapide", "rg \"motif\""),
-        ],
-    },
-    Page {
-        names: &["curl"],
-        about: "Requêtes HTTP.",
-        examples: &[
-            ("Télécharger dans un fichier", "curl -LO https://exemple.org/fichier.zip"),
-            ("Voir seulement les en-têtes", "curl -I https://exemple.org"),
-            ("Envoyer du JSON", "curl -X POST -H \"Content-Type: application/json\" -d '{\"a\":1}' https://exemple.org/api"),
-        ],
-    },
-    Page {
-        names: &["ssh"],
-        about: "Se connecter à une machine distante.",
-        examples: &[
-            ("Se connecter", "ssh utilisateur@machine"),
-            ("Sur un autre port", "ssh -p 2222 utilisateur@machine"),
-            ("Créer une clé", "ssh-keygen -t ed25519"),
-            ("Rediriger un port local", "ssh -L 8080:localhost:80 utilisateur@machine"),
-        ],
-    },
-    Page {
-        names: &["scp"],
-        about: "Copier des fichiers par SSH.",
-        examples: &[
-            ("Envoyer un fichier", "scp fichier utilisateur@machine:~/"),
-            ("Récupérer un fichier", "scp utilisateur@machine:~/fichier ."),
-            ("Copier un dossier entier", "scp -r dossier utilisateur@machine:~/"),
-        ],
-    },
-    Page {
-        names: &["chmod"],
-        about: "Droits d'un fichier (Unix).",
-        examples: &[
-            ("Rendre un script exécutable", "chmod +x script.sh"),
-            ("Lecture/écriture pour soi seul", "chmod 600 fichier"),
-            ("Récursivement", "chmod -R u+rw dossier"),
-        ],
-    },
-    Page {
-        names: &["ps", "kill"],
-        about: "Processus (Unix).",
-        examples: &[
-            ("Tous les processus", "ps aux"),
-            ("Trouver un processus par nom", "ps aux | grep nom"),
-            ("Arrêter un processus", "kill 1234"),
-            ("Forcer l'arrêt", "kill -9 1234"),
-        ],
-    },
-    Page {
-        names: &["cargo"],
-        about: "Rust : compiler, tester, publier.",
-        examples: &[
-            ("Compiler en mode optimisé", "cargo build --release"),
-            ("Lancer les tests", "cargo test"),
-            ("Lancer le programme", "cargo run -- arguments"),
-            ("Ajouter une dépendance", "cargo add serde --features derive"),
-            ("Vérifier le style et les avertissements", "cargo fmt && cargo clippy"),
-        ],
-    },
-    Page {
-        names: &["npm"],
-        about: "Node : paquets et scripts.",
-        examples: &[
-            ("Installer les dépendances du projet", "npm install"),
-            ("Ajouter un paquet de développement", "npm install -D vitest"),
-            ("Lancer un script de package.json", "npm run build"),
-            ("Paquets obsolètes", "npm outdated"),
-        ],
-    },
-    Page {
-        names: &["docker"],
-        about: "Conteneurs.",
-        examples: &[
-            ("Conteneurs en cours", "docker ps"),
-            ("Lancer une image, port 8080", "docker run --rm -p 8080:80 nginx"),
-            ("Ouvrir un shell dans un conteneur", "docker exec -it nom sh"),
-            ("Construire une image", "docker build -t mon-image ."),
-            ("Faire le ménage", "docker system prune"),
-        ],
-    },
-    Page {
-        names: &["winget"],
-        about: "Installer des logiciels sous Windows.",
-        examples: &[
-            ("Chercher un logiciel", "winget search nom"),
-            ("Installer", "winget install Git.Git"),
-            ("Tout mettre à jour", "winget upgrade --all"),
-            ("Logiciels installés", "winget list"),
-        ],
-    },
-    Page {
-        names: &["get-childitem", "ls", "dir", "gci"],
-        about: "Lister des fichiers (PowerShell : Get-ChildItem).",
-        examples: &[
-            ("Avec les fichiers cachés", "Get-ChildItem -Force"),
-            ("Récursivement, par motif", "Get-ChildItem -Recurse -Filter *.toml"),
-            ("Les plus gros fichiers", "Get-ChildItem -Recurse | Sort-Object Length -Descending | Select-Object -First 10"),
-            ("Unix : liste détaillée", "ls -lah"),
-        ],
-    },
-    Page {
-        names: &["select-string", "sls"],
-        about: "Chercher du texte (PowerShell, l'équivalent de grep).",
-        examples: &[
-            ("Dans des fichiers", "Select-String -Path *.rs -Pattern \"motif\""),
-            ("Récursivement", "Get-ChildItem -Recurse -File | Select-String \"motif\""),
-        ],
-    },
-    Page {
-        names: &["get-process", "stop-process"],
-        about: "Processus (PowerShell).",
-        examples: &[
-            ("Les processus qui consomment le plus", "Get-Process | Sort-Object CPU -Descending | Select-Object -First 10"),
-            ("Arrêter par nom", "Stop-Process -Name notepad"),
-            ("Quel processus écoute un port", "Get-NetTCPConnection -LocalPort 8080 | Select-Object OwningProcess"),
-        ],
-    },
-    Page {
-        names: &["ffmpeg"],
-        about: "Convertir de l'audio et de la vidéo.",
-        examples: &[
-            ("Changer de format", "ffmpeg -i entree.mov sortie.mp4"),
-            ("Extraire l'audio", "ffmpeg -i video.mp4 -vn audio.mp3"),
-            ("Couper un extrait (de 0:30, 10 s)", "ffmpeg -ss 00:00:30 -t 10 -i entree.mp4 -c copy extrait.mp4"),
-        ],
-    },
-    Page {
-        names: &["zip", "unzip", "expand-archive", "compress-archive"],
-        about: "Archives .zip.",
-        examples: &[
-            ("Unix : compresser un dossier", "zip -r archive.zip dossier"),
-            ("Unix : extraire", "unzip archive.zip -d dossier"),
-            ("PowerShell : compresser", "Compress-Archive dossier archive.zip"),
-            ("PowerShell : extraire", "Expand-Archive archive.zip -DestinationPath dossier"),
-        ],
-    },
-    Page {
-        names: &["du", "df"],
-        about: "Place sur le disque (Unix).",
-        examples: &[
-            ("Taille de chaque dossier ici", "du -sh *"),
-            ("Espace libre des disques", "df -h"),
-        ],
-    },
-    Page {
-        names: &["sed"],
-        about: "Modifier du texte en flux (Unix).",
-        examples: &[
-            ("Remplacer dans la sortie", "echo bonjour | sed 's/jour/soir/'"),
-            ("Remplacer dans un fichier, sur place", "sed -i 's/ancien/nouveau/g' fichier"),
-        ],
-    },
-    Page {
-        names: &["aether", "ae"],
-        about: "Les commandes d'Aether.",
-        examples: &[
-            ("Aller dans un dossier fréquent", "j projet"),
-            ("Choisir parmi les dossiers fréquents", "ji"),
-            ("Explorer et changer de dossier", "aefiles"),
-            ("État git, indexer, valider", "aegit"),
-            ("Afficher un fichier en couleurs", "aepeek fichier"),
-            ("Changer de thème", "aethemes config"),
-            ("Fiche système", "aefetch"),
-        ],
-    },
-];
+impl Ctx {
+    fn load() -> Self {
+        let (config, _) = aether_cli::load_config();
+        let pal = Palette::from_theme(&aether_cli::active_theme(&config));
+        let p = &config.plugins;
+        let key = |k: &str| if k.is_empty() { "(désactivé)".to_string() } else { help::pretty_chord(k) };
+        Ctx {
+            j: p.aejump.command.clone(),
+            files: key(&p.aefind.files),
+            history: key(&p.aefind.history),
+            folders: key(&p.aefind.folders),
+            pal,
+            config,
+        }
+    }
 
-fn find(name: &str) -> Option<&'static Page> {
-    let n = name.to_lowercase();
-    PAGES.iter().find(|p| p.names.contains(&n.as_str()))
+    fn fill(&self, s: &str) -> String {
+        help::fill(s, &self.j, &self.files, &self.history, &self.folders)
+    }
+
+    fn enabled(&self, needs: Needs) -> bool {
+        let p = &self.config.plugins;
+        match needs {
+            Needs::Always => true,
+            Needs::Jump => p.has(PluginId::Aejump),
+            Needs::Find => p.has(PluginId::Aefind),
+            Needs::Suggest => p.has(PluginId::Aesuggest),
+            Needs::Files => p.has(PluginId::Aefiles),
+        }
+    }
+
+    /// Raccourci configuré pour une action de la fenêtre.
+    fn chord(&self, action: &str) -> Option<String> {
+        self.config.keybindings.iter().find(|b| b.action == action).map(|b| help::pretty_chord(&b.keys))
+    }
+}
+
+fn pad(s: &str, w: usize) -> String {
+    let n = visible_width(s);
+    if n >= w {
+        format!("{s} ")
+    } else {
+        format!("{s}{}", " ".repeat(w - n))
+    }
+}
+
+/// Coupe un paragraphe en lignes de `width` colonnes au plus.
+fn wrap(text: &str, width: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    for word in text.split_whitespace() {
+        if !line.is_empty() && visible_width(&line) + 1 + visible_width(word) > width {
+            lines.push(std::mem::take(&mut line));
+        }
+        if !line.is_empty() {
+            line.push(' ');
+        }
+        line.push_str(word);
+    }
+    if !line.is_empty() {
+        lines.push(line);
+    }
+    lines
+}
+
+fn width() -> usize {
+    crossterm::terminal::size().map(|(c, _)| c as usize).unwrap_or(100).clamp(60, 110)
+}
+
+fn overview(c: &Ctx, out: &mut impl Write) {
+    let p = &c.pal;
+    let w = width();
+    let _ = writeln!(out, "\n  {}  {}", bold(&p.accent, "AETHER · aide"), fg(&p.muted, "tout ce qu'Aether ajoute à ton terminal"));
+    let _ = writeln!(out, "  {}", fg(&p.muted, "« aehelp <nom> » pour la fiche détaillée : aehelp aegit, aehelp j, aehelp raccourcis…"));
+    let col = 20;
+    for g in Group::ALL {
+        let _ = writeln!(out, "\n  {}", bold(&p.info, g.title()));
+        for e in ENTRIES.iter().filter(|e| e.group == g) {
+            let mut label = c.fill(e.label);
+            if e.names[0] == "studio" {
+                label = c.chord("studio.open").unwrap_or(label);
+            }
+            if e.names[0] == "apparence" {
+                label = c.chord("appearance.menu").unwrap_or(label);
+            }
+            let off = !c.enabled(e.needs);
+            let text = if off { format!("{} (désactivé dans plugins.toml)", c.fill(e.short)) } else { c.fill(e.short) };
+            let lines = wrap(&text, w.saturating_sub(col + 4).max(30));
+            for (i, l) in lines.iter().enumerate() {
+                let left = if i == 0 { bold(if off { &p.muted } else { &p.accent }, &label) } else { String::new() };
+                let _ = writeln!(out, "    {}{}", pad(&left, col), fg(if off { &p.muted } else { &p.text }, l));
+            }
+        }
+    }
+    // Principaux raccourcis de la fenêtre, lus dans la configuration.
+    let _ = writeln!(out, "\n  {}  {}", bold(&p.info, "DANS LA FENÊTRE"), fg(&p.muted, "(aehelp raccourcis pour la liste complète)"));
+    let main = [
+        ("tab.new", "nouvel onglet"),
+        ("pane.split.vertical", "nouvelle fenêtre à droite"),
+        ("pane.split.horizontal", "nouvelle fenêtre en dessous"),
+        ("pane.close", "fermer la fenêtre"),
+        ("pane.float.toggle", "détacher toutes les fenêtres pour les placer librement / les regrouper"),
+        ("pane.moveto.1", "mettre la fenêtre active en position 1 (Alt+Shift+2…9 : autres positions)"),
+        ("pane.zoom", "agrandir la fenêtre (et revenir)"),
+        ("pane.switcher", "aller à une fenêtre par son nom"),
+        ("window.toggle-maximize", "agrandir / réduire la fenêtre d'Aether"),
+        ("palette.toggle", "toutes les commandes"),
+        ("search.toggle", "chercher dans la sortie"),
+    ];
+    for (action, what) in main {
+        if let Some(k) = c.chord(action) {
+            let _ = writeln!(out, "    {}{}", pad(&bold(&p.accent, &k), col), fg(&p.text, what));
+        }
+    }
+    let mut names: Vec<&str> = PAGES.iter().map(|p| p.names[0]).collect();
+    names.sort();
+    let _ = writeln!(out, "\n  {}", bold(&p.info, "EXEMPLES POUR D'AUTRES COMMANDES"));
+    for l in wrap(&format!("aehelp {}", names.join(" · ")), w.saturating_sub(6)) {
+        let _ = writeln!(out, "    {}", fg(&p.text, &l));
+    }
+    let _ = writeln!(out);
+}
+
+fn entry_page(c: &Ctx, e: &Entry, out: &mut impl Write) {
+    let p = &c.pal;
+    let w = width();
+    let mut label = c.fill(e.label);
+    if e.names[0] == "studio" {
+        label = c.chord("studio.open").unwrap_or(label);
+    }
+    let _ = writeln!(out, "\n  {}  {}", bold(&p.accent, &label), fg(&p.muted, e.kind));
+    if !c.enabled(e.needs) {
+        let _ = writeln!(out, "  {}", fg(&p.warn, "Désactivé : ajoute-le à « enabled » dans plugins.toml, puis ouvre un nouvel onglet."));
+    }
+    let _ = writeln!(out, "\n  {}", bold(&p.info, "À QUOI ÇA SERT"));
+    for l in wrap(&c.fill(e.what), w.saturating_sub(6)) {
+        let _ = writeln!(out, "    {}", fg(&p.text, &l));
+    }
+    let _ = writeln!(out, "\n  {}", bold(&p.info, "COMMENT"));
+    for (what, cmd) in e.usage {
+        let _ = writeln!(out, "    {}", fg(&p.muted, &format!("{} :", c.fill(what))));
+        let _ = writeln!(out, "      {}", bold(&p.text, &c.fill(cmd)));
+    }
+    if !e.keys.is_empty() {
+        let _ = writeln!(out, "\n  {}", bold(&p.info, "TOUCHES"));
+        let kw = e.keys.iter().map(|(k, _)| visible_width(&c.fill(k))).max().unwrap_or(8) + 3;
+        for (k, what) in e.keys {
+            let _ = writeln!(out, "    {}{}", pad(&bold(&p.accent, &c.fill(k)), kw), fg(&p.text, &c.fill(what)));
+        }
+    }
+    if !e.note.is_empty() {
+        let _ = writeln!(out, "\n  {}", bold(&p.info, "BON À SAVOIR"));
+        for l in wrap(&c.fill(e.note), w.saturating_sub(6)) {
+            let _ = writeln!(out, "    {}", fg(&p.muted, &l));
+        }
+    }
+    let _ = writeln!(out);
+}
+
+fn shortcuts(c: &Ctx, out: &mut impl Write) {
+    let p = &c.pal;
+    #[derive(serde::Deserialize)]
+    struct Action {
+        id: String,
+        title: String,
+    }
+    let actions: Vec<Action> = serde_json::from_str(aether_config::defaults::ACTIONS_JSON).unwrap_or_default();
+    let _ = writeln!(out, "\n  {}  {}", bold(&p.accent, "Raccourcis de la fenêtre"), fg(&p.muted, "lus dans keybindings.toml"));
+    let mut shown = std::collections::HashSet::new();
+    for (title, prefixes) in SHORTCUT_GROUPS {
+        let rows: Vec<(String, &str)> = actions
+            .iter()
+            .filter(|a| prefixes.iter().any(|pre| a.id.starts_with(pre)))
+            .filter_map(|a| {
+                let keys: Vec<String> = c.config.keybindings.iter().filter(|b| b.action == a.id).map(|b| help::pretty_chord(&b.keys)).collect();
+                (!keys.is_empty()).then(|| (keys.join(" ou "), a.title.as_str()))
+            })
+            .collect();
+        if rows.is_empty() {
+            continue;
+        }
+        let _ = writeln!(out, "\n  {}", bold(&p.info, &title.to_uppercase()));
+        let kw = rows.iter().map(|(k, _)| visible_width(k)).max().unwrap_or(10).min(28) + 3;
+        for (k, t) in rows {
+            shown.insert(t.to_string());
+            let _ = writeln!(out, "    {}{}", pad(&bold(&p.accent, &k), kw), fg(&p.text, t));
+        }
+    }
+    let unbound: Vec<&str> = actions
+        .iter()
+        .filter(|a| !c.config.keybindings.iter().any(|b| b.action == a.id))
+        .map(|a| a.title.as_str())
+        .collect();
+    if !unbound.is_empty() {
+        let _ = writeln!(out, "\n  {}  {}", bold(&p.info, "SANS RACCOURCI"), fg(&p.muted, "(palette de commandes, ou ajoute-les dans keybindings.toml)"));
+        for t in unbound {
+            let _ = writeln!(out, "    {}", fg(&p.muted, t));
+        }
+    }
+    let _ = writeln!(out, "\n  {}", fg(&p.muted, "Dans le shell : aehelp aefind (fichiers, historique, dossiers), aehelp j, aehelp aesuggest."));
+    let _ = writeln!(out);
+}
+
+fn tldr_page(c: &Ctx, page: &help::Page, out: &mut impl Write) {
+    let p = &c.pal;
+    let _ = writeln!(out, "\n  {}  {}", bold(&p.accent, page.names[0]), fg(&p.muted, page.about));
+    for (what, cmd) in page.examples {
+        let _ = writeln!(out, "\n    {}", fg(&p.muted, &format!("{what} :")));
+        let _ = writeln!(out, "      {}", bold(&p.text, cmd));
+    }
+    let _ = writeln!(out);
 }
 
 fn main() -> ExitCode {
-    let pal = Palette::current();
+    let args: Vec<String> = std::env::args().skip(1).collect();
     let mut out = std::io::stdout().lock();
-    let Some(name) = std::env::args().nth(1) else {
-        let _ = writeln!(out, "{}", bold(&pal.accent, "aehelp <commande>"));
-        let mut names: Vec<&str> = PAGES.iter().map(|p| p.names[0]).collect();
-        names.sort();
-        let _ = writeln!(out, "{}", fg(&pal.muted, &format!("Exemples disponibles : {}", names.join(", "))));
-        return ExitCode::SUCCESS;
-    };
-    if name == "--version" || name == "-V" {
+    let query = args.join(" ");
+    if query == "--version" || query == "-V" {
         let _ = writeln!(out, "aehelp {}", env!("CARGO_PKG_VERSION"));
         return ExitCode::SUCCESS;
     }
-    let Some(page) = find(&name) else {
-        let all: Vec<String> = PAGES.iter().flat_map(|p| p.names.iter().map(|n| n.to_string())).collect();
-        let close: Vec<&str> = fuzzy::filter(&name, &all).into_iter().take(3).map(|i| all[i].as_str()).collect();
-        eprintln!("aehelp : pas d'exemples pour « {name} ». Essayez « {name} --help ».");
-        if !close.is_empty() {
-            eprintln!("Proches : {}", close.join(", "));
-        }
-        return ExitCode::from(1);
-    };
-    let _ = writeln!(out, "{}  {}", bold(&pal.accent, page.names[0]), fg(&pal.muted, page.about));
-    for (what, cmd) in page.examples {
-        let _ = writeln!(out, "\n{}", fg(&pal.muted, &format!("{what} :")));
-        let _ = writeln!(out, "  {}", fg(&pal.text, cmd));
+    let c = Ctx::load();
+    if query.is_empty() || query == "--help" || query == "-h" {
+        overview(&c, &mut out);
+        return ExitCode::SUCCESS;
     }
-    ExitCode::SUCCESS
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn names_are_unique_and_lowercase() {
-        let mut seen = std::collections::HashSet::new();
+    if query == "--list" || query == "-l" {
+        for e in ENTRIES {
+            let _ = writeln!(out, "{}", e.names.join(", "));
+        }
         for p in PAGES {
-            assert!(!p.examples.is_empty());
-            for n in p.names {
-                assert_eq!(*n, n.to_lowercase());
-                assert!(seen.insert(*n), "{n} en double");
-            }
+            let _ = writeln!(out, "{}", p.names.join(", "));
         }
-        assert!(find("Git").is_some());
-        assert!(find("Get-ChildItem").is_some());
+        return ExitCode::SUCCESS;
     }
+    if SHORTCUT_WORDS.contains(&help::fold(&query).as_str()) {
+        shortcuts(&c, &mut out);
+        return ExitCode::SUCCESS;
+    }
+    // Le nom de saut peut avoir été changé dans plugins.toml (« z » au lieu de « j »).
+    let jump_alias = query == c.j || query == format!("{}i", c.j);
+    if let Some(e) = help::find_entry(&query).or_else(|| jump_alias.then(|| help::find_entry("aejump")).flatten()) {
+        entry_page(&c, e, &mut out);
+        return ExitCode::SUCCESS;
+    }
+    if let Some(page) = help::find_page(&query) {
+        tldr_page(&c, page, &mut out);
+        return ExitCode::SUCCESS;
+    }
+    let found = help::search(&query);
+    if !found.is_empty() {
+        let p = &c.pal;
+        let _ = writeln!(out, "\n  {}", bold(&p.accent, &format!("Commandes qui parlent de « {query} »")));
+        for e in found {
+            let _ = writeln!(out, "    {}{}", pad(&bold(&p.accent, &c.fill(e.label)), 20), fg(&p.text, &c.fill(e.short)));
+        }
+        let _ = writeln!(out);
+        return ExitCode::SUCCESS;
+    }
+    let all: Vec<String> = ENTRIES.iter().flat_map(|e| e.names.iter()).chain(PAGES.iter().flat_map(|p| p.names.iter())).map(|n| n.to_string()).collect();
+    let close: Vec<&str> = aether_cli::fuzzy::filter(&query, &all).into_iter().take(3).map(|i| all[i].as_str()).collect();
+    eprintln!("aehelp : rien sur « {query} ». Essaie « {query} --help », ou « aehelp » pour tout voir.");
+    if !close.is_empty() {
+        eprintln!("Proches : {}", close.join(", "));
+    }
+    ExitCode::from(1)
 }

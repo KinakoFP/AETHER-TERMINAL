@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Aether Terminal</title>
-    <script type="module" crossorigin src="/assets/index-Dmqhl-65.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-Bp5U0ySD.css">
+    <script type="module" crossorigin src="/assets/index-wGXP6tru.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-CmTghr4n.css">
   </head>
   <body>
     <div id="frame">
@@ -37,6 +37,14 @@
         </div>
         </div>
       </header>
+      <!-- Bureau en tuiles : pas de barre. Approcher le haut de la fenêtre fait
+           apparaître cette bande (tenir = déplacer, double-clic = agrandir). -->
+      <div id="win-mini" data-tauri-drag-region hidden>
+        <span class="wm-hint" data-tauri-drag-region>Aether · tenir pour déplacer · double-clic : agrandir / réduire</span>
+        <button id="wm-min" class="wc" title="Réduire (dans la barre des tâches)" aria-label="Réduire"><svg viewBox="0 0 10 10" width="10" height="10"><path d="M1 5h8" stroke="currentColor" stroke-width="1.2" /></svg></button>
+        <button id="wm-max" class="wc" title="Agrandir / remettre en petit (Alt+M)" aria-label="Agrandir ou réduire"><svg viewBox="0 0 10 10" width="10" height="10"><rect x="1.5" y="1.5" width="7" height="7" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.2" /></svg></button>
+        <button id="wm-close" class="wc close" title="Fermer" aria-label="Fermer"><svg viewBox="0 0 10 10" width="10" height="10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.2" /></svg></button>
+      </div>
       <main id="workspace"></main>
       <footer id="statusbar"></footer>
     </div>

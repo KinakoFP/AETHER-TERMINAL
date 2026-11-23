@@ -45,10 +45,12 @@ Alt+1…9 est aussi l'argument numérique de Readline et PSReadLine, et Alt+D
 | `pane.focus.1` … `pane.focus.9` | Alt+1 … Alt+9 | Aller au panneau n (numéro affiché dans son coin) |
 | `pane.focus.last` | Alt+O | Revenir au panneau précédent |
 | `pane.switcher` | Alt+S | Sélecteur : tous les panneaux de tous les onglets, recherche floue |
-| `pane.float.toggle` | Alt+V | Bureau en tuiles : détacher la fenêtre du groupe (elle flotte) ou l'y remettre |
+| `pane.float.toggle` | Alt+V | **Détacher toutes les fenêtres** de l'onglet : chacune se déplace (tenir son en-tête) et se redimensionne (coin en bas à droite) librement ; double-clic sur l'en-tête = remplir l'onglet. Alt+V à nouveau les regroupe, dans leur ordre |
+| `pane.float.one` | Alt+Shift+V | Détacher seulement la fenêtre active (ou la remettre dans le groupe) |
+| `pane.moveto.1` … `pane.moveto.9` | Alt+Shift+1 … Alt+Shift+9 | Mettre la fenêtre active à la position n (ex. la 1re en 5e avec Alt+Shift+5). Aussi : tenir l'en-tête d'une fenêtre et le lâcher sur celui d'une autre pour prendre sa place |
 | `pane.zoom` | Alt+Z | Afficher le panneau seul dans l'onglet (Alt+Z pour revenir) |
 | `pane.focus.next` / `pane.focus.prev` | Alt+PageDown / Alt+PageUp | Panneau suivant / précédent dans l'ordre |
-| `pane.swap.next` | Alt+Shift+→ | Échanger avec le panneau suivant |
+| `pane.swap.next` / `pane.swap.prev` | Alt+Shift+→ / Alt+Shift+← | Échanger avec le panneau suivant / précédent |
 | `palette.toggle` | Ctrl+Shift+P | Palette de commandes |
 | `appearance.menu` | Ctrl+Shift+A | Panneau Apparence : mode, style des fenêtres, opacité, effet, coins, écart, ligne de commande, avec aperçu |
 | `window.opacity.increase` / `decrease` | Ctrl+Alt+↑ / Ctrl+Alt+↓ | Fenêtres plus opaques / plus transparentes (5 % par cran) |
@@ -60,6 +62,8 @@ Alt+1…9 est aussi l'argument numérique de Readline et PSReadLine, et Alt+D
 | `studio.open` | Ctrl+Shift+E | Studio de thème |
 | `config.reload` | Ctrl+Shift+R | Recharger la configuration |
 | `window.toggle-fullscreen` | F11 | Plein écran |
+| `window.toggle-maximize` | Alt+M | Agrandir la fenêtre d'Aether, ou la remettre en petit (marche aussi en bureau en tuiles, où la bande du haut apparaît quand la souris touche le bord) |
+| `window.minimize` | — | Réduire Aether dans la barre des tâches |
 | `profile.menu` | — | Choisir un profil pour un nouvel onglet |
 | `theme.menu` | — | Choisir un thème |
 | `config.errors` | — | Afficher les erreurs de configuration |

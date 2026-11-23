@@ -56,3 +56,27 @@ describe("neighbor", () => {
     expect(neighbor(rects, 2, "up")).toBeNull();
   });
 });
+
+import { cascade, movePane, relabel } from "../src/layout";
+
+describe("réorganisation", () => {
+  const five = splitPane(splitPane(splitPane(splitPane(leaf(1), 1, 2, "row"), 2, 3, "column"), 1, 4, "column"), 3, 5, "row");
+
+  it("met le 1er panneau en 5e position sans changer la disposition", () => {
+    expect(panes(five)).toEqual([1, 4, 2, 3, 5]);
+    const moved = movePane(five, 1, 4);
+    expect(panes(moved)).toEqual([4, 2, 3, 5, 1]);
+    // Même forme : on retrouve l'arbre d'origine en remettant l'ordre.
+    expect(relabel(moved, [1, 4, 2, 3, 5])).toEqual(five);
+  });
+
+  it("ignore un panneau inconnu et borne la position", () => {
+    expect(movePane(five, 99, 0)).toBe(five);
+    expect(panes(movePane(five, 5, -3))).toEqual([5, 1, 4, 2, 3]);
+  });
+
+  it("place une nouvelle fenêtre libre en cascade, dans la zone", () => {
+    expect(cascade({ x: 10, y: 10, w: 100, h: 50 }, { width: 500, height: 300 })).toEqual({ x: 38, y: 38, w: 100, h: 50 });
+    expect(cascade({ x: 450, y: 10, w: 100, h: 50 }, { width: 500, height: 300 }).x).toBe(28);
+  });
+});
