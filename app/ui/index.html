@@ -44,6 +44,11 @@
         <button id="wm-close" class="wc close" title="Fermer" aria-label="Fermer"><svg viewBox="0 0 10 10" width="10" height="10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.2" /></svg></button>
       </div>
       <main id="workspace"></main>
+      <!-- Bords de la fenêtre : la tirer pour la redimensionner (fenêtre sans cadre). -->
+      <div id="resize-edges" aria-hidden="true">
+        <div data-edge="North"></div><div data-edge="South"></div><div data-edge="East"></div><div data-edge="West"></div>
+        <div data-edge="NorthWest"></div><div data-edge="NorthEast"></div><div data-edge="SouthWest"></div><div data-edge="SouthEast"></div>
+      </div>
       <footer id="statusbar"></footer>
     </div>
     <script type="module" src="/src/main.ts"></script>

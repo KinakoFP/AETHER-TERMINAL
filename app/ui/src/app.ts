@@ -77,6 +77,8 @@ export class App implements PaneHost {
 
   private topbar = document.getElementById("topbar") as HTMLDivElement;
   private miniBar = document.getElementById("win-mini") as HTMLDivElement;
+  /** La fenêtre occupe tout l'écran (agrandie ou plein écran). */
+  private screenFilling = false;
   private tabStrip = document.getElementById("tabs") as HTMLDivElement;
   private workspace = document.getElementById("workspace") as HTMLDivElement;
   private statusbar = document.getElementById("statusbar") as HTMLDivElement;
@@ -163,11 +165,8 @@ export class App implements PaneHost {
     this.keys.set(cfg.keybindings);
     // Bureau en tuiles : rien autour des fenêtres, comme sous Arch/Hyprland.
     const tiling = isTiling(cfg);
-    this.topbar.hidden = tiling || !cfg.main.topbar.enabled;
     this.statusbar.hidden = tiling || !cfg.main.statusbar.enabled;
-    document.body.classList.toggle("no-topbar", this.topbar.hidden);
-    // Sans barre, la bande du haut garde réduire / agrandir / fermer à portée.
-    this.miniBar.hidden = !this.topbar.hidden;
+    this.applyTopbar();
     for (const p of this.allPanes()) p.applyConfig(cfg);
     this.renderTabs();
     this.renderStatus();
@@ -1023,6 +1022,26 @@ export class App implements PaneHost {
       this.miniBar.classList.toggle("show", show);
     });
     document.documentElement.addEventListener("mouseleave", () => this.miniBar.classList.remove("show"));
+    // Fenêtre sans cadre : ses bords se tirent pour la redimensionner.
+    for (const edge of document.querySelectorAll<HTMLElement>("#resize-edges [data-edge]")) {
+      edge.addEventListener("mousedown", (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        void this.win.startResizeDragging(edge.dataset.edge as Parameters<typeof this.win.startResizeDragging>[0]);
+      });
+    }
+    const syncMax = async () => {
+      const max = await this.win.isMaximized();
+      const full = await this.win.isFullscreen();
+      document.body.classList.toggle("maximized", max);
+      document.body.classList.toggle("fullscreen", full);
+      if (this.screenFilling !== (max || full)) {
+        this.screenFilling = max || full;
+        this.applyTopbar();
+      }
+    };
+    void syncMax();
+    void this.win.onResized(() => void syncMax());
     this.miniBar.addEventListener("dblclick", (e) => {
       if (!(e.target as HTMLElement).closest("button")) void this.toggleMaximize();
     });
@@ -1035,12 +1054,28 @@ export class App implements PaneHost {
     document.getElementById("drag-zone")!.addEventListener("dblclick", () => void this.toggleMaximize());
   }
 
+  /**
+   * Barre du haut. En petit, la fenêtre se comporte comme une fenêtre normale :
+   * elle a toujours sa barre de titre (la tenir pour déplacer, double-clic pour
+   * agrandir, glisser contre un bord de l'écran pour l'ancrer), quel que soit le
+   * mode. Agrandie en bureau en tuiles, la barre disparaît et la bande du haut
+   * garde réduire / agrandir / fermer à portée.
+   */
+  private applyTopbar(): void {
+    const cfg = this.config();
+    const wanted = isTiling(cfg) ? false : cfg.main.topbar.enabled;
+    this.topbar.hidden = !wanted && this.screenFilling;
+    document.body.classList.toggle("no-topbar", this.topbar.hidden);
+    this.miniBar.hidden = !this.topbar.hidden;
+    if (this.miniBar.hidden) this.miniBar.classList.remove("show");
+  }
+
   /** Agrandir, ou remettre la fenêtre en petit (même en bureau en tuiles). */
   private async toggleMaximize(): Promise<void> {
     if (await this.win.isFullscreen()) await this.win.setFullscreen(false);
     if (await this.win.isMaximized()) {
       await this.win.unmaximize();
-      toast("Fenêtre réduite : tenez le haut pour la déplacer, les bords pour la redimensionner. Alt+M pour l'agrandir.", "info", 3200);
+      toast("Fenêtre en petit : tenez le haut pour la déplacer, tirez un bord pour la redimensionner. Alt+M pour l'agrandir.", "info", 3200);
     } else await this.win.maximize();
   }
 

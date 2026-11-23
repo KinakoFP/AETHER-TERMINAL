@@ -35,8 +35,6 @@ pub struct AppState {
     wsl_ready: (std::sync::Mutex<bool>, std::sync::Condvar),
     /// Instant du lancement, pour mesurer le démarrage dans le journal.
     started: std::time::Instant,
-    /// Le mode bureau en tuiles était-il déjà appliqué à la fenêtre ?
-    tiling_applied: std::sync::atomic::AtomicBool,
     windows_build: Option<u32>,
     current: RwLock<Snapshot>,
     errors: RwLock<Vec<ConfigError>>,
@@ -163,20 +161,15 @@ fn apply_autostart(app: &AppHandle) {
 
 fn apply_window_effect(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else { return };
-    let (effect, solid, tiling) = {
+    let (effect, solid) = {
         let state = app.state::<AppState>();
         let snap = state.current.read().unwrap();
         let cfg = &snap.config;
-        (cfg.window_effect(), cfg.window_style() == aether_config::WindowStyle::Solid, cfg.tiling())
+        (cfg.window_effect(), cfg.window_style() == aether_config::WindowStyle::Solid)
     };
-    // Bureau en tuiles : la fenêtre s'agrandit quand on passe dans ce mode
-    // (au démarrage ou depuis le mode classique), une seule fois. Ensuite elle
-    // reste libre : on peut la réduire, la redimensionner, la déplacer ; un
-    // simple rechargement de la configuration ne la ré-agrandit plus.
-    let was_tiling = app.state::<AppState>().tiling_applied.swap(tiling, std::sync::atomic::Ordering::SeqCst);
-    if tiling && !was_tiling && !window.is_maximized().unwrap_or(true) {
-        let _ = window.maximize();
-    }
+    // La taille de la fenêtre n'est jamais imposée, quel que soit le mode :
+    // Alt+M (ou double-clic en haut) l'agrandit ou la remet en petit, et ses
+    // bords se tirent pour la redimensionner.
     // Bordure de 1 px et ombre de Windows : elles encadrent la fenêtre. Les
     // styles translucides les retirent pour que les panneaux flottent sur le
     // fond d'écran, comme sur un bureau en tuiles.
@@ -522,7 +515,6 @@ pub fn run() {
         detected: RwLock::new(detected),
         wsl_ready: (std::sync::Mutex::new(false), std::sync::Condvar::new()),
         started,
-        tiling_applied: std::sync::atomic::AtomicBool::new(false),
         windows_build: aether_shells::windows_build(),
         current: RwLock::new(Snapshot { config: aether_config::builtin(), profiles: vec![], default_profile: None }),
         errors: RwLock::new(errors),
