@@ -65,6 +65,23 @@ mod tests {
     }
 
     #[test]
+    fn tiling_mode_ignores_theme_and_mica() {
+        let mut cfg = builtin();
+        cfg.appearance.theme = "aether".into(); // le thème fixe 0.9 et Mica
+        cfg.appearance.window.opacity = None;
+        cfg.appearance.window.effect = Some(WindowEffect::Mica);
+        cfg.appearance.mode = DisplayMode::Tiling;
+        assert_eq!(cfg.window_opacity(), TILING_OPACITY);
+        assert_eq!(cfg.window_effect(), WindowEffect::None);
+        assert_eq!(cfg.window_style(), WindowStyle::Glass);
+        cfg.appearance.window.effect = Some(WindowEffect::Acrylic);
+        assert_eq!(cfg.window_effect(), WindowEffect::Acrylic);
+        cfg.appearance.mode = DisplayMode::Classic;
+        assert_eq!(cfg.window_opacity(), 0.9);
+        assert_eq!(cfg.window_style(), WindowStyle::Solid);
+    }
+
+    #[test]
     fn defaults_load_cleanly() {
         let (_d, paths) = fresh();
         let cfg = load(&paths).expect("la configuration par défaut doit être valide");

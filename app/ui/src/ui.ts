@@ -98,8 +98,8 @@ export function infoDialog(title: string, content: Node, actions: { label: strin
   close.focus();
 }
 
-/** Menu contextuel ancré sous un élément. */
-export function popupMenu(anchor: HTMLElement, items: { label: string; hint?: string; run: () => void }[]): void {
+/** Menu contextuel ancré sous un élément, ou au point cliqué. */
+export function popupMenu(anchor: HTMLElement | { x: number; y: number }, items: { label: string; hint?: string; run: () => void }[]): void {
   document.querySelector(".menu")?.remove();
   const menu = h("div", { class: "menu", role: "menu" });
   const buttons = items.map((it) => {
@@ -111,9 +111,9 @@ export function popupMenu(anchor: HTMLElement, items: { label: string; hint?: st
     menu.append(b);
     return b;
   });
-  const r = anchor.getBoundingClientRect();
-  menu.style.left = `${Math.min(r.left, window.innerWidth - 280)}px`;
-  menu.style.top = `${r.bottom + 6}px`;
+  const at = anchor instanceof HTMLElement ? { x: anchor.getBoundingClientRect().left, y: anchor.getBoundingClientRect().bottom + 6 } : anchor;
+  menu.style.left = `${Math.min(at.x, window.innerWidth - 280)}px`;
+  menu.style.top = `${Math.min(at.y, window.innerHeight - 44 * items.length - 20)}px`;
   const onDown = (e: MouseEvent) => {
     if (!menu.contains(e.target as Node)) cleanup();
   };

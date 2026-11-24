@@ -24,6 +24,42 @@
     "title": "Déplacer l'onglet vers la droite"
   },
   {
+    "id": "tab.goto.1",
+    "title": "Aller à l'espace 1 (le crée s'il n'existe pas)"
+  },
+  {
+    "id": "tab.goto.2",
+    "title": "Aller à l'espace 2 (le crée s'il n'existe pas)"
+  },
+  {
+    "id": "tab.goto.3",
+    "title": "Aller à l'espace 3 (le crée s'il n'existe pas)"
+  },
+  {
+    "id": "tab.goto.4",
+    "title": "Aller à l'espace 4 (le crée s'il n'existe pas)"
+  },
+  {
+    "id": "tab.goto.5",
+    "title": "Aller à l'espace 5 (le crée s'il n'existe pas)"
+  },
+  {
+    "id": "tab.goto.6",
+    "title": "Aller à l'espace 6 (le crée s'il n'existe pas)"
+  },
+  {
+    "id": "tab.goto.7",
+    "title": "Aller à l'espace 7 (le crée s'il n'existe pas)"
+  },
+  {
+    "id": "tab.goto.8",
+    "title": "Aller à l'espace 8 (le crée s'il n'existe pas)"
+  },
+  {
+    "id": "tab.goto.9",
+    "title": "Aller à l'espace 9 (le crée s'il n'existe pas)"
+  },
+  {
     "id": "pane.split.horizontal",
     "title": "Diviser horizontalement (nouveau panneau en dessous)"
   },
@@ -46,6 +82,10 @@
   {
     "id": "pane.swap.next",
     "title": "Échanger le panneau avec le suivant"
+  },
+  {
+    "id": "pane.swap.prev",
+    "title": "Échanger le panneau avec le précédent"
   },
   {
     "id": "pane.focus.left",
@@ -104,6 +144,42 @@
     "title": "Aller au panneau 9"
   },
   {
+    "id": "pane.moveto.1",
+    "title": "Mettre le panneau en position 1"
+  },
+  {
+    "id": "pane.moveto.2",
+    "title": "Mettre le panneau en position 2"
+  },
+  {
+    "id": "pane.moveto.3",
+    "title": "Mettre le panneau en position 3"
+  },
+  {
+    "id": "pane.moveto.4",
+    "title": "Mettre le panneau en position 4"
+  },
+  {
+    "id": "pane.moveto.5",
+    "title": "Mettre le panneau en position 5"
+  },
+  {
+    "id": "pane.moveto.6",
+    "title": "Mettre le panneau en position 6"
+  },
+  {
+    "id": "pane.moveto.7",
+    "title": "Mettre le panneau en position 7"
+  },
+  {
+    "id": "pane.moveto.8",
+    "title": "Mettre le panneau en position 8"
+  },
+  {
+    "id": "pane.moveto.9",
+    "title": "Mettre le panneau en position 9"
+  },
+  {
     "id": "pane.switcher",
     "title": "Sélecteur de fenêtres"
   },
@@ -114,6 +190,14 @@
   {
     "id": "pane.close.others",
     "title": "Fermer les autres panneaux"
+  },
+  {
+    "id": "pane.float.toggle",
+    "title": "Détacher toutes les fenêtres (les placer librement) / les regrouper"
+  },
+  {
+    "id": "pane.float.one",
+    "title": "Détacher seulement la fenêtre active / la regrouper"
   },
   {
     "id": "palette.toggle",
@@ -158,6 +242,14 @@
   {
     "id": "window.toggle-fullscreen",
     "title": "Plein écran"
+  },
+  {
+    "id": "window.toggle-maximize",
+    "title": "Agrandir / réduire la fenêtre d'Aether"
+  },
+  {
+    "id": "window.minimize",
+    "title": "Réduire Aether dans la barre des tâches"
   },
   {
     "id": "profile.menu",

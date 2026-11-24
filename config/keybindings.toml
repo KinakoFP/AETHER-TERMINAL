@@ -12,11 +12,23 @@
 "ctrl+shift+w" = "tab.close"
 "ctrl+tab" = "tab.next"
 "ctrl+shift+tab" = "tab.prev"
+# Espaces (onglets) façon Hyprland : Ctrl+1…9 y va, et le crée s'il n'existe pas.
+"ctrl+1" = "tab.goto.1"
+"ctrl+2" = "tab.goto.2"
+"ctrl+3" = "tab.goto.3"
+"ctrl+4" = "tab.goto.4"
+"ctrl+5" = "tab.goto.5"
+"ctrl+6" = "tab.goto.6"
+"ctrl+7" = "tab.goto.7"
+"ctrl+8" = "tab.goto.8"
+"ctrl+9" = "tab.goto.9"
 "alt+shift+d" = "pane.split.horizontal"
 "alt+d" = "pane.split.vertical"
 "ctrl+shift+x" = "pane.close"
 # Fenêtres (panneaux) : tout passe par Alt pour laisser Ctrl au shell.
 "alt+q" = "pane.close"
+# Comme « killactive » sous Hyprland : ferme la fenêtre active (et Aether si c'était la dernière).
+"ctrl+q" = "pane.close"
 "alt+shift+q" = "pane.close.others"
 "alt+left" = "pane.focus.left"
 "alt+right" = "pane.focus.right"
@@ -27,7 +39,22 @@
 "alt+o" = "pane.focus.last"
 "alt+s" = "pane.switcher"
 "alt+z" = "pane.zoom"
+# Alt+V : toutes les fenêtres se détachent et se placent librement (en-tête = déplacer,
+# coin = redimensionner) ; Alt+V à nouveau les regroupe. Alt+Shift+V : seulement l'active.
+"alt+v" = "pane.float.toggle"
+"alt+shift+v" = "pane.float.one"
 "alt+shift+right" = "pane.swap.next"
+"alt+shift+left" = "pane.swap.prev"
+# Changer l'ordre : Alt+Shift+5 met la fenêtre active en 5e position.
+"alt+shift+1" = "pane.moveto.1"
+"alt+shift+2" = "pane.moveto.2"
+"alt+shift+3" = "pane.moveto.3"
+"alt+shift+4" = "pane.moveto.4"
+"alt+shift+5" = "pane.moveto.5"
+"alt+shift+6" = "pane.moveto.6"
+"alt+shift+7" = "pane.moveto.7"
+"alt+shift+8" = "pane.moveto.8"
+"alt+shift+9" = "pane.moveto.9"
 "alt+1" = "pane.focus.1"
 "alt+2" = "pane.focus.2"
 "alt+3" = "pane.focus.3"
@@ -56,3 +83,5 @@
 "ctrl+alt+down" = "window.opacity.decrease"
 "ctrl+shift+r" = "config.reload"
 "f11" = "window.toggle-fullscreen"
+# Agrandir / remettre en petit la fenêtre d'Aether (aussi en bureau en tuiles).
+"alt+m" = "window.toggle-maximize"

@@ -186,6 +186,9 @@ pub struct StartupPlugins {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Appearance {
+    /// `classic` : fenêtre avec barre d'onglets. `tiling` : bureau en tuiles
+    /// façon Arch/Hyprland, quel que soit le thème.
+    pub mode: DisplayMode,
     pub theme: String,
     pub accent: String,
     pub font: Font,
@@ -193,6 +196,18 @@ pub struct Appearance {
     pub window: Window,
     /// Forme de la ligne de commande, indépendante du thème.
     pub prompt: PromptOverride,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DisplayMode {
+    /// Fenêtre classique : barre d'onglets, contrôles de fenêtre.
+    #[default]
+    Classic,
+    /// Bureau en tuiles : fenêtres flottantes et transparentes, barre façon
+    /// Waybar, pas de cadre Windows, fenêtre agrandie. Le thème garde ses
+    /// couleurs mais n'impose plus ni opacité ni effet.
+    Tiling,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -205,6 +220,7 @@ pub struct PromptOverride {
 impl Default for Appearance {
     fn default() -> Self {
         Self {
+            mode: DisplayMode::Classic,
             theme: "aether".into(),
             accent: String::new(),
             font: Font::default(),
@@ -530,10 +546,20 @@ pub struct Config {
 
 /// Opacité quand ni appearance.toml ni le thème n'en fixent une.
 pub const DEFAULT_OPACITY: f32 = 0.92;
+/// Opacité par défaut du mode bureau en tuiles.
+pub const TILING_OPACITY: f32 = 0.35;
 
 impl Config {
-    /// Opacité effective : appearance.toml, sinon le thème actif, sinon 0.92.
+    pub fn tiling(&self) -> bool {
+        self.appearance.mode == DisplayMode::Tiling
+    }
+
+    /// Opacité effective. Classique : appearance.toml, sinon le thème, sinon
+    /// 0.92. Bureau en tuiles : appearance.toml, sinon 0.35 (le thème n'impose rien).
     pub fn window_opacity(&self) -> f32 {
+        if self.tiling() {
+            return self.appearance.window.opacity.unwrap_or(TILING_OPACITY);
+        }
         self.appearance
             .window
             .opacity
@@ -541,12 +567,28 @@ impl Config {
             .unwrap_or(DEFAULT_OPACITY)
     }
 
-    /// Effet de fenêtre effectif : appearance.toml, sinon le thème actif, sinon Mica.
+    /// Effet de fenêtre effectif. Classique : appearance.toml, sinon le
+    /// thème, sinon Mica. Bureau en tuiles : jamais Mica (fond opaque qui
+    /// cacherait le fond d'écran) ; appearance.toml sinon aucun.
     pub fn window_effect(&self) -> WindowEffect {
+        if self.tiling() {
+            return match self.appearance.window.effect {
+                Some(WindowEffect::Mica) | None => WindowEffect::None,
+                Some(e) => e,
+            };
+        }
         self.appearance
             .window
             .effect
             .or_else(|| self.themes.get(&self.appearance.theme).and_then(|t| t.window.effect))
             .unwrap_or(WindowEffect::Mica)
+    }
+
+    /// Style de panneau effectif : en bureau en tuiles, `solid` devient `glass`.
+    pub fn window_style(&self) -> WindowStyle {
+        match (self.tiling(), self.appearance.window.style) {
+            (true, WindowStyle::Solid) => WindowStyle::Glass,
+            (_, s) => s,
+        }
     }
 }
