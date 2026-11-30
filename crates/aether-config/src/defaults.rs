@@ -12,6 +12,7 @@ pub const CONFIG_FILES: &[(&str, &str)] = &[
     ("keybindings.toml", include_str!("../../../config/keybindings.toml")),
     ("profiles.toml", include_str!("../../../config/profiles.toml")),
     ("plugins.toml", include_str!("../../../config/plugins.toml")),
+    ("layouts.toml", include_str!("../../../config/layouts.toml")),
 ];
 
 /// (chemin relatif dans `themes/`, contenu) des thèmes intégrés.

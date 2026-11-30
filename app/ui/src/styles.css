@@ -705,3 +705,120 @@ body.maximized #resize-edges, body.fullscreen #resize-edges { display: none; }
 #resize-edges [data-edge="SouthEast"] { bottom: 0; right: 0; width: 12px; height: 12px; cursor: nwse-resize; }
 #resize-edges [data-edge="NorthEast"] { top: 0; right: 0; width: 10px; height: 10px; cursor: nesw-resize; }
 #resize-edges [data-edge="SouthWest"] { bottom: 0; left: 0; width: 10px; height: 10px; cursor: nesw-resize; }
+
+/* ===================================================== fonctions « bureau » */
+
+/* Image de fond derrière les fenêtres (appearance.toml › [background]). */
+#wallpaper { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 300ms ease; }
+#wallpaper.on { opacity: 1; }
+#wallpaper::before {
+  content: ""; position: absolute; inset: calc(-2 * var(--wp-blur, 0px));
+  background: var(--wp-image) center / cover no-repeat;
+  filter: blur(var(--wp-blur, 0px));
+}
+#wallpaper[data-fit="contain"]::before { background-size: contain; background-color: #000; }
+#wallpaper[data-fit="center"]::before { background-size: auto; background-color: #000; }
+#wallpaper[data-fit="tile"]::before { background-size: auto; background-repeat: repeat; background-position: 0 0; }
+#wallpaper::after { content: ""; position: absolute; inset: 0; background: rgb(0 0 0 / var(--wp-dim, 0.25)); }
+
+/* Ouverture / fermeture des fenêtres (animations.toml › windows). */
+body[data-anim-win="pop"] .pane.anim-in { animation: win-pop-in var(--duration) cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+body[data-anim-win="slide"] .pane.anim-in { animation: win-slide-in var(--duration) cubic-bezier(0.2, 0.8, 0.2, 1); }
+body[data-anim-win="fade"] .pane.anim-in { animation: fade-in var(--duration) ease; }
+body[data-anim-win="pop"] .pane.anim-out { animation: win-pop-out var(--duration) ease forwards; }
+body[data-anim-win="slide"] .pane.anim-out { animation: win-slide-out var(--duration) ease forwards; }
+body[data-anim-win="fade"] .pane.anim-out { animation: win-fade-out var(--duration) ease forwards; }
+@keyframes win-pop-in { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
+@keyframes win-pop-out { to { opacity: 0; transform: scale(0.94); } }
+@keyframes win-slide-in { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes win-slide-out { to { opacity: 0; transform: translateY(18px); } }
+@keyframes win-fade-out { to { opacity: 0; } }
+
+/* Changement d'espace (animations.toml › workspaces). */
+body[data-anim-ws="slide"] .tab-view.active.ws-from-right { animation: ws-in-right calc(var(--duration) * 1.6) cubic-bezier(0.2, 0.8, 0.2, 1); }
+body[data-anim-ws="slide"] .tab-view.active.ws-from-left { animation: ws-in-left calc(var(--duration) * 1.6) cubic-bezier(0.2, 0.8, 0.2, 1); }
+body[data-anim-ws="fade"] .tab-view.active { animation: fade-in calc(var(--duration) * 1.4) ease; }
+body[data-anim-ws="none"] .tab-view.active { animation: none; }
+@keyframes ws-in-right { from { opacity: 0.2; transform: translateX(6%); } to { opacity: 1; transform: none; } }
+@keyframes ws-in-left { from { opacity: 0.2; transform: translateX(-6%); } to { opacity: 1; transform: none; } }
+
+.ws-flash.label { width: auto; height: auto; padding: 14px 22px; font-size: 17px; font-weight: 600; white-space: nowrap; animation-duration: 900ms; }
+
+/* Fenêtre spéciale (Alt+²) : par-dessus tout, descend du haut. */
+.scratchpad {
+  position: fixed; z-index: 60; left: 50%; top: 6vh; width: min(1100px, 76vw); height: 62vh;
+  transform: translate(-50%, -24px); opacity: 0; pointer-events: none; visibility: hidden;
+  transition: transform var(--duration) cubic-bezier(0.2, 0.8, 0.2, 1), opacity var(--duration) ease, visibility 0s linear var(--duration);
+  border-radius: calc(var(--radius) + 4px);
+  box-shadow: 0 24px 70px rgb(0 0 0 / 0.55), 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.scratchpad.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; visibility: visible; transition-delay: 0s; }
+.scratchpad .tab-view { position: absolute; inset: 0; display: flex; animation: none; }
+.scratchpad { backdrop-filter: blur(14px); }
+/* Toujours lisible par-dessus les autres fenêtres, quel que soit le réglage d'opacité. */
+.scratchpad .pane { --pane-bg: color-mix(in srgb, var(--bg-solid) 95%, transparent); background: var(--pane-bg) !important; border-radius: calc(var(--radius) + 4px); }
+
+/* Groupes à onglets : une rangée d'onglets au-dessus de la fenêtre affichée. */
+.stack { display: flex; flex-direction: column; min-width: 0; min-height: 0; gap: 3px; }
+.stack > .pane { flex: 1; min-height: 0; }
+.stack-tabs { display: flex; gap: 3px; flex-shrink: 0; overflow: hidden; }
+.stack-tab {
+  flex: 1 1 0; min-width: 0; height: 24px; padding: 0 10px; border-radius: calc(var(--radius) * 0.6);
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  background: color-mix(in srgb, var(--bg-solid) 55%, transparent); color: var(--muted);
+  font-size: 11.5px; cursor: pointer; text-align: left;
+}
+.stack-tab .st-title { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.stack-tab:hover { color: var(--text); }
+.stack-tab.on { color: var(--text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--bg-solid) 60%); font-weight: 600; }
+.stack-tab.exited { text-decoration: line-through; }
+
+/* Envoi à toutes les fenêtres : bord orange bien visible. */
+.tab-view.broadcast .pane { box-shadow: inset 0 0 0 2px var(--warning) !important; }
+.tab-view.broadcast .pane .ph-title::after { content: "  ⇉ toutes"; color: var(--warning); font-weight: 700; }
+
+/* Blocs de commandes : barre dans la marge, couleur selon le code de sortie. */
+.xterm .xterm-decoration.block-gutter {
+  width: 3px !important; margin-left: -7px; border-radius: 2px; cursor: pointer;
+  background: color-mix(in srgb, var(--block-color) 70%, transparent); pointer-events: auto;
+}
+.xterm .xterm-decoration.block-gutter:hover { width: 5px !important; margin-left: -8px; background: var(--block-color); }
+.xterm .xterm-decoration.block-flash { background: color-mix(in srgb, var(--accent) 22%, transparent); animation: win-fade-out 700ms ease forwards; pointer-events: none; }
+.xterm .xterm-screen { overflow: visible; }
+
+/* Liens et chemins : info-bulle « Ctrl+clic ». */
+.link-hint {
+  position: fixed; z-index: 90; padding: 3px 8px; border-radius: 6px; pointer-events: none;
+  font-size: 11.5px; color: var(--text); background: color-mix(in srgb, var(--bg-solid) 94%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
+}
+
+/* Mode copie : bandeau d'aide en bas de la fenêtre. */
+.pane.copy-mode { box-shadow: inset 0 0 0 2px var(--accent) !important; }
+.copy-hint {
+  position: absolute; left: 10px; right: 10px; bottom: 8px; z-index: 8; padding: 5px 10px; border-radius: 6px;
+  font-size: 11.5px; color: var(--text); background: color-mix(in srgb, var(--bg-solid) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.copy-hint b { color: var(--accent); margin-right: 8px; letter-spacing: 0.04em; }
+.copy-hint[hidden] { display: none; }
+
+/* Panneau Apparence : dispositions, fond d'écran, réglages du quotidien. */
+.lk-arr-thumb { position: relative; display: block; height: 62px; border-radius: 6px; background: linear-gradient(160deg, #2a3a6a, #8a6f88); overflow: hidden; }
+.lk-arr-thumb span { position: absolute; border-radius: 3px; background: rgb(16 20 42 / 0.5); border: 1px solid rgb(190 205 255 / 0.35); }
+.ar-dwindle span:nth-child(1) { left: 6px; top: 6px; bottom: 6px; width: calc(50% - 9px); border-color: var(--accent); }
+.ar-dwindle span:nth-child(2) { right: 6px; top: 6px; width: calc(50% - 9px); height: calc(50% - 9px); }
+.ar-dwindle span:nth-child(3) { right: 6px; bottom: 6px; width: calc(50% - 9px); height: calc(50% - 9px); }
+.ar-master span:nth-child(1) { left: 6px; top: 6px; bottom: 6px; width: calc(60% - 9px); border-color: var(--accent); }
+.ar-master span:nth-child(2) { right: 6px; top: 6px; width: calc(40% - 9px); height: calc(50% - 9px); }
+.ar-master span:nth-child(3) { right: 6px; bottom: 6px; width: calc(40% - 9px); height: calc(50% - 9px); }
+.ar-columns span { top: 6px; bottom: 6px; width: calc(33.3% - 8px); }
+.ar-columns span:nth-child(1) { left: 6px; border-color: var(--accent); }
+.ar-columns span:nth-child(2) { left: calc(33.3% + 3px); }
+.ar-columns span:nth-child(3) { right: 6px; }
+.lk-wp-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lk-wp-name { flex: 1; min-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.lk-wp-name.none { font-weight: 400; color: var(--muted); }
+.lk-btn.accent { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); font-weight: 600; }
+.lk-label { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.lk-note.soft { color: var(--muted); }

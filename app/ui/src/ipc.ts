@@ -46,6 +46,21 @@ export const writeSessionBinary = (id: number, data: number[]) => invoke<void>("
 export const resizeSession = (id: number, cols: number, rows: number) => invoke<void>("resize_session", { id, cols, rows });
 export const killSession = (id: number) => invoke<void>("kill_session", { id });
 
+// Session, liens, fond d'écran, notifications.
+export const saveSession = (data: string) => invoke<void>("save_session", { data });
+export const loadSession = () => invoke<string | null>("load_session");
+export const resolvePaths = (cwd: string | null, candidates: string[]) => invoke<(string | null)[]>("resolve_paths", { cwd, candidates });
+export const openUrl = (url: string) => invoke<void>("open_url", { url });
+export const openPath = (path: string, line: number | null, col: number | null) => invoke<void>("open_path", { path, line, col });
+export const pickWallpaper = () => invoke<string | null>("pick_wallpaper");
+export const notify = (title: string, body: string) => invoke<void>("notify", { title, body });
+
+/** Image de fond en octets (vide s'il n'y en a pas). */
+export async function wallpaper(): Promise<Uint8Array> {
+  const r = await invoke<ArrayBuffer | number[]>("wallpaper");
+  return r instanceof ArrayBuffer ? new Uint8Array(r) : Uint8Array.from(r);
+}
+
 export const onSessionExit = (cb: (p: { id: number; code: number | null }) => void): Promise<UnlistenFn> =>
   listen<{ id: number; code: number | null }>("session-exit", (e) => cb(e.payload));
 export const onConfigChanged = (cb: (p: StatePayload) => void): Promise<UnlistenFn> =>

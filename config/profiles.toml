@@ -4,6 +4,9 @@
 # Un profil défini ici avec le même id qu'un profil détecté le remplace.
 
 auto_detect = true
+# Un profil « SSH — hôte » par entrée Host de ~/.ssh/config (sans les motifs * ?).
+# Il se reconnecte tout seul si la connexion tombe.
+ssh_detect = true
 
 # Exemple de profil personnalisé (décommentez pour l'activer) :
 #
@@ -16,6 +19,7 @@ auto_detect = true
 # env = { AETHER = "1" }
 # theme = "tokyo-night"   # facultatif : thème propre à ce profil
 # font_size = 13          # facultatif
+# reconnect = false       # relancer la session si elle se termine en erreur
 #
 # Exemple SSH (utilise OpenSSH de Windows) :
 #
@@ -24,3 +28,6 @@ auto_detect = true
 # name = "SSH — serveur"
 # command = "ssh.exe"
 # args = ["utilisateur@exemple.org"]
+# reconnect = true        # relancer si la connexion tombe (oui par défaut pour ssh)
+#
+# Les distributions WSL sont détectées toutes seules (profils wsl-<nom>).

@@ -94,11 +94,31 @@ export interface Theme {
 
 export type StatusItem = "profile" | "cwd" | "exit" | "size" | "pid";
 
+export type Arrangement = "dwindle" | "master" | "columns";
+
+export interface LayoutDef {
+  id: string;
+  name: string;
+  arrangement: Arrangement | null;
+  cwd: string | null;
+  pane: { profile: string | null; cwd: string | null; command: string | null }[];
+}
+
 export interface Config {
   main: {
-    general: { default_profile: string; scrollback: number; confirm_close: boolean; copy_on_select: boolean; launch_at_startup: boolean };
+    general: {
+      default_profile: string;
+      scrollback: number;
+      confirm_close: boolean;
+      copy_on_select: boolean;
+      launch_at_startup: boolean;
+      images: boolean;
+    };
     topbar: { enabled: boolean; show_profile: boolean; style: "tabs" | "pills" };
     statusbar: { enabled: boolean; items: StatusItem[] };
+    session: { restore: boolean };
+    notifications: { long_command: number; when_focused: boolean };
+    editor: { command: string; args: string[] };
   };
   appearance: {
     mode: "classic" | "tiling";
@@ -122,10 +142,18 @@ export interface Config {
       frame_opacity: number | null;
     };
     prompt: { style: PromptStyle | null };
+    tiling: { layout: Arrangement; master_ratio: number };
+    background: { image: string; blur: number; dim: number; fit: "cover" | "contain" | "center" | "tile" };
   };
-  animations: { enabled: boolean; duration_ms: number };
+  animations: {
+    enabled: boolean;
+    duration_ms: number;
+    windows: "pop" | "slide" | "fade" | "none";
+    workspaces: "slide" | "fade" | "none";
+  };
   keybindings: { keys: string; action: string }[];
-  profiles: { auto_detect: boolean };
+  profiles: { auto_detect: boolean; ssh_detect: boolean };
+  layouts: LayoutDef[];
   themes: Record<string, Theme>;
 }
 
@@ -138,6 +166,7 @@ export interface Profile {
   cwd: string | null;
   theme: string | null;
   font_size: number | null;
+  reconnect: boolean;
   detected: boolean;
 }
 

@@ -5,7 +5,7 @@
 
 import type { LookValue } from "./ipc";
 import { effectiveEffect, effectiveOpacity, effectiveStyle, isTiling } from "./theme";
-import type { Config, Theme } from "./types";
+import type { Arrangement, Config, Theme } from "./types";
 import { h } from "./ui";
 
 export interface LookHost {
@@ -14,7 +14,25 @@ export interface LookHost {
   setLooks(entries: [string, LookValue][], label?: string): Promise<void>;
   /** Règle l'opacité (quitte Mica, opaque, en le signalant). */
   setOpacity(value: number): Promise<void>;
+  /** Disposition de l'espace affiché. */
+  arrangement(): Arrangement;
+  setArrangement(a: Arrangement): void;
+  pickWallpaper(): Promise<void>;
+  themeFromWallpaper(): Promise<void>;
 }
+
+const ARRANGEMENTS: [Arrangement, string, string][] = [
+  ["dwindle", "Dwindle", "chaque fenêtre divise celle d'où elle vient"],
+  ["master", "Master", "une grande à gauche, les autres empilées"],
+  ["columns", "Colonnes", "toutes côte à côte"],
+];
+
+const FITS: [string, string][] = [
+  ["cover", "Remplir"],
+  ["contain", "Entière"],
+  ["center", "Centrée"],
+  ["tile", "Mosaïque"],
+];
 
 interface Values {
   mode: "classic" | "tiling";
@@ -150,7 +168,7 @@ export class LookPanel {
   }
 
   private section(title: string, ...children: (Node | null)[]): HTMLElement {
-    return h("section", { class: "lk-section" }, h("h3", { class: "lk-h" }, title), ...children);
+    return h("section", { class: "lk-section" }, h("h3", { class: "lk-h" }, title), ...children.filter((c): c is Node => c != null));
   }
 
   private slider(label: string, value: number, min: number, max: number, step: number, unit: string, onInput: (v: number) => void, onCommit: (v: number) => void): HTMLElement {
@@ -280,14 +298,115 @@ export class LookPanel {
           )
         : null;
 
+    // ------------------------------------------------------ disposition
+    const cfg = this.host.config();
+    const arr = this.host.arrangement();
+    const arrangements = h(
+      "div",
+      { class: "lk-row three" },
+      ...ARRANGEMENTS.map(([id, name, desc]) =>
+        this.card(
+          arr === id,
+          () => this.host.setArrangement(id),
+          "lk-arr",
+          h("span", { class: `lk-arr-thumb ar-${id}` }, h("span", {}), h("span", {}), h("span", {})),
+          h("strong", {}, name),
+          h("span", { class: "lk-desc" }, desc),
+        ),
+      ),
+    );
+    const ratio = Math.round(cfg.appearance.tiling.master_ratio * 100);
+    const arrangementSection = this.section(
+      "Disposition des fenêtres",
+      arrangements,
+      arr === "master" ? this.slider("Part de la grande fenêtre", ratio, 20, 80, 5, "%", () => {}, (x) => this.set([["tiling.master_ratio", x / 100]])) : null,
+      h("p", { class: "lk-note soft" }, "Alt+A change la disposition de l'espace en cours. Alt+G groupe deux fenêtres en onglets."),
+    );
+
+    // ---------------------------------------------------- fond d'écran
+    const bg = cfg.appearance.background;
+    const file = bg.image ? bg.image.split(/[\\/]/).pop() : null;
+    const pick = h("button", { type: "button", class: "lk-btn" }, bg.image ? "Changer d'image…" : "Choisir une image…");
+    pick.onclick = () => void this.host.pickWallpaper();
+    const clear = bg.image ? h("button", { type: "button", class: "lk-btn" }, "Retirer") : null;
+    if (clear) clear.onclick = () => this.set([["background.image", ""]]);
+    const fromImage = bg.image ? h("button", { type: "button", class: "lk-btn accent" }, "Créer un thème assorti") : null;
+    if (fromImage) fromImage.onclick = () => void this.host.themeFromWallpaper();
+    const fits = h(
+      "div",
+      { class: "lk-chips" },
+      ...FITS.map(([id, name]) => {
+        const b = h("button", { type: "button", class: `lk-chip${bg.fit === id ? " on" : ""}`, "aria-pressed": String(bg.fit === id) }, name);
+        b.onclick = () => this.set([["background.fit", id]]);
+        return b;
+      }),
+    );
+    const wallpaper = this.section(
+      "Fond d'écran",
+      h("div", { class: "lk-wp-row" }, h("span", { class: `lk-wp-name${file ? "" : " none"}` }, file ?? "Aucune image : le bureau Windows se voit à travers"), pick, clear),
+      bg.image
+        ? h(
+            "div",
+            { class: "lk-tuning" },
+            this.slider("Flou", bg.blur, 0, 40, 2, "px", () => {}, (x) => this.set([["background.blur", x]])),
+            this.slider("Assombrir", Math.round(bg.dim * 100), 0, 90, 5, "%", () => {}, (x) => this.set([["background.dim", x / 100]])),
+            fits,
+            h("div", { class: "lk-wp-row" }, fromImage, h("span", { class: "lk-desc" }, "fond, accent et 16 couleurs tirés de l'image")),
+          )
+        : null,
+    );
+
+    // ------------------------------------------------------- animations
+    const chipRow = (list: [string, string][], current: string, key: string) =>
+      h(
+        "div",
+        { class: "lk-chips" },
+        ...list.map(([id, name]) => {
+          const b = h("button", { type: "button", class: `lk-chip${current === id ? " on" : ""}`, "aria-pressed": String(current === id) }, name);
+          b.onclick = () => this.set([[key, id]]);
+          return b;
+        }),
+      );
+    const an = cfg.animations;
+    const animations = this.section(
+      "Animations",
+      h("span", { class: "lk-label" }, "Ouverture des fenêtres"),
+      chipRow([["pop", "Zoom"], ["slide", "Glisse"], ["fade", "Fondu"], ["none", "Aucune"]], an.enabled ? an.windows : "none", "animations.windows"),
+      h("span", { class: "lk-label" }, "Changement d'espace"),
+      chipRow([["slide", "Glisse"], ["fade", "Fondu"], ["none", "Aucune"]], an.enabled ? an.workspaces : "none", "animations.workspaces"),
+    );
+
+    // ----------------------------------------------------------- confort
+    const restore = cfg.main.session.restore;
+    const restoreBtn = h("button", { type: "button", class: `lk-chip wide${restore ? " on" : ""}`, "aria-pressed": String(restore) }, restore ? "Rouvrir la session : oui" : "Rouvrir la session : non");
+    restoreBtn.onclick = () => this.set([["session.restore", !restore]]);
+    const comfort = this.section(
+      "Au quotidien",
+      h("div", { class: "lk-chips" }, restoreBtn),
+      h("span", { class: "lk-label" }, "Prévenir quand une longue commande se termine hors de vue"),
+      h(
+        "div",
+        { class: "lk-chips" },
+        ...[0, 5, 10, 30, 60].map((n) => {
+          const on = cfg.main.notifications.long_command === n;
+          const b = h("button", { type: "button", class: `lk-chip${on ? " on" : ""}`, "aria-pressed": String(on) }, n === 0 ? "Jamais" : `≥ ${n} s`);
+          b.onclick = () => this.set([["notifications.long_command", n]]);
+          return b;
+        }),
+      ),
+    );
+
     const settings = h(
       "div",
       { class: "lk-settings" },
       this.section("Mode", modes),
       this.section("Fenêtres", styles),
+      arrangementSection,
       h("div", { class: "lk-split" }, this.section("Effet de fond", effects, micaNote), this.section("Réglages", tuning)),
+      wallpaper,
       topbar,
       this.section("Ligne de commande", prompts, moreBtn),
+      h("div", { class: "lk-split" }, animations, comfort),
     );
 
     // ------------------------------------------------------------- résumé
@@ -302,6 +421,8 @@ export class LookPanel {
       ["Coins", `${v.radius} px`],
       ["Écart", `${v.gap} px`],
       ["Ligne de commande", promptName],
+      ["Disposition", ARRANGEMENTS.find(([id]) => id === arr)?.[1] ?? arr],
+      ["Fond d'écran", file ?? "aucun"],
     ];
     const summary = h("dl", { class: "lk-summary" }, ...rows.flatMap(([k, val]) => [h("dt", {}, k), h("dd", {}, val)]));
 

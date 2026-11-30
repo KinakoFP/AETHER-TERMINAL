@@ -31,6 +31,8 @@ pub struct PluginInit {
     pub files: Option<String>,
     /// Autosuggestion, avec la couleur du texte suggéré.
     pub suggest: Option<String>,
+    /// `aehist` et son raccourci (celui de l'historique, Ctrl+R par défaut).
+    pub hist: Option<(String, String)>,
 }
 
 /// `ctrl+t` / `alt+c` dans la notation de chaque shell.
@@ -65,7 +67,7 @@ pub fn plugins(shell: Shell, p: &PluginInit) -> String {
     let q = |path: &str| shell_path(path, shell);
     match shell {
         Shell::Pwsh => {
-            if p.jump.is_some() || p.find.is_some() || p.files.is_some() {
+            if p.jump.is_some() || p.find.is_some() || p.files.is_some() || p.hist.is_some() {
                 out.push_str(PWSH_PLUGIN_HELPER);
             }
             if let Some((bin, cmd)) = &p.jump {
@@ -93,6 +95,14 @@ pub fn plugins(shell: Shell, p: &PluginInit) -> String {
                 }
                 out.push_str("}\n");
             }
+            if let Some((bin, key)) = &p.hist {
+                if let Some(k) = chord(shell, key) {
+                    out.push_str(&format!(
+                        "if (Get-Module -Name PSReadLine) {{\n  Set-PSReadLineKeyHandler -Chord '{k}' -BriefDescription AetherHist -ScriptBlock {{\n{}  }}\n}}\n",
+                        PWSH_HIST.replace("{HIST}", &q(bin))
+                    ));
+                }
+            }
             if let Some(color) = &p.suggest {
                 out.push_str(&format!(
                     "if (Get-Module -Name PSReadLine) {{\n  try {{ Set-PSReadLineOption -PredictionSource History -PredictionViewStyle InlineView -ErrorAction Stop }} catch {{}}\n  try {{ Set-PSReadLineOption -Colors @{{ InlinePrediction = \"$([char]27)[{}m\" }} -ErrorAction Stop }} catch {{}}\n}}\n",
@@ -119,6 +129,11 @@ pub fn plugins(shell: Shell, p: &PluginInit) -> String {
                     }
                 }
             }
+            if let Some((bin, key)) = &p.hist {
+                if let Some(k) = chord(shell, key) {
+                    out.push_str(&format!("__aether_hist={}\n{BASH_HIST}bind -x '\"{k}\": __aether_hist'\n", q(bin)));
+                }
+            }
             if p.suggest.is_some() {
                 out.push_str("# aesuggest : Bash n'affiche pas de suggestion grisée (utilisez PowerShell, Zsh ou Fish).\n");
             }
@@ -142,6 +157,11 @@ pub fn plugins(shell: Shell, p: &PluginInit) -> String {
                     }
                 }
             }
+            if let Some((bin, key)) = &p.hist {
+                if let Some(k) = chord(shell, key) {
+                    out.push_str(&format!("typeset -g __aether_hist={}\n{ZSH_HIST}bindkey '{k}' __aether_hist\n", q(bin)));
+                }
+            }
             if let Some(color) = &p.suggest {
                 out.push_str(&ZSH_SUGGEST.replace("{COLOR}", color));
             }
@@ -163,6 +183,11 @@ pub fn plugins(shell: Shell, p: &PluginInit) -> String {
                     if let Some(k) = chord(shell, &keys[i]) {
                         out.push_str(&format!("bind {k} {}\n", funcs[i]));
                     }
+                }
+            }
+            if let Some((bin, key)) = &p.hist {
+                if let Some(k) = chord(shell, key) {
+                    out.push_str(&format!("set -g __aether_hist {}\n{FISH_HIST}bind {k} __aether_hist\n", q(bin)));
                 }
             }
             if let Some(color) = &p.suggest {
@@ -212,6 +237,41 @@ const PWSH_FIND_DIRS: &str = r#"    $d = __AetherPlugin {FIND} @('dirs')
       [Microsoft.PowerShell.PSConsoleReadLine]::RevertLine()
     }
     [Microsoft.PowerShell.PSConsoleReadLine]::InvokePrompt()
+"#;
+
+const PWSH_HIST: &str = r#"    $line = $null
+    $cursor = $null
+    [Microsoft.PowerShell.PSConsoleReadLine]::GetBufferState([ref]$line, [ref]$cursor)
+    $c = __AetherPlugin {HIST} @('--shell', 'pwsh', '--query', "$line")
+    if ($c) {
+      [Microsoft.PowerShell.PSConsoleReadLine]::RevertLine()
+      [Microsoft.PowerShell.PSConsoleReadLine]::Insert($c)
+    }
+    [Microsoft.PowerShell.PSConsoleReadLine]::InvokePrompt()
+"#;
+
+const BASH_HIST: &str = r#"__aether_hist() {
+  local c
+  c="$("$__aether_hist" --shell bash --query "$READLINE_LINE")" || return
+  READLINE_LINE=$c
+  READLINE_POINT=${#c}
+}
+"#;
+
+const ZSH_HIST: &str = r#"__aether_hist() {
+  local c
+  c="$("$__aether_hist" --shell zsh --query "$BUFFER" </dev/tty)"
+  [[ -n $c ]] && { BUFFER=$c; CURSOR=$#BUFFER; }
+  zle reset-prompt
+}
+zle -N __aether_hist
+"#;
+
+const FISH_HIST: &str = r#"function __aether_hist
+    set -l c ($__aether_hist --shell fish --query (commandline))
+    and commandline -r -- (string join \n -- $c)
+    commandline -f repaint
+end
 "#;
 
 const BASH_FIND: &str = r#"__aether_find_files() {
@@ -441,6 +501,7 @@ $global:__AetherStamp = ''
 $global:__AetherCode = 0
 $global:__AetherLastId = -1
 $global:__AetherTransient = $false
+$global:__AetherLastDir = $null
 
 function global:__AetherRun([string[]]$ArgList) {
   $previous = [Console]::OutputEncoding
@@ -461,11 +522,15 @@ function global:prompt {
   $succeeded = $?
   $nativeCode = $global:LASTEXITCODE
   $duration = 0
+  $record = $false
   $last = Get-History -Count 1
   if ($last -and $last.Id -ne $global:__AetherLastId) {
+    # La toute première invite ne compte pas : l'historique vient d'une session précédente.
+    $record = $global:__AetherLastId -ne -1
     $global:__AetherLastId = $last.Id
     $global:__AetherCode = if ($succeeded) { 0 } elseif ($nativeCode) { $nativeCode } else { 1 }
     $duration = [int]($last.EndExecutionTime - $last.StartExecutionTime).TotalMilliseconds
+    if ($record) { $env:AETHER_CMD = $last.CommandLine }
   }
   $esc = [char]27
   $bel = [char]7
@@ -480,11 +545,17 @@ function global:prompt {
   try { $width = $Host.UI.RawUI.WindowSize.Width } catch {}
   $arguments = @('prompt', '--shell', 'pwsh', '--status', "$($global:__AetherCode)", '--duration', "$duration", '--width', "$width", '--time', (Get-Date -Format 'HH:mm'), '--stamp')
   if ($cwd) { $arguments += @('--cwd', $cwd) }
+  if ($record) { $arguments += '--record' }
+  if (-not $global:__AetherTransient -and $cwd -ne $global:__AetherLastDir) {
+    $global:__AetherLastDir = $cwd
+    $arguments += '--entered'
+  }
   if ($global:__AetherTransient) {
     $global:__AetherTransient = $false
     $arguments += '--transient'
   }
   $out = __AetherRun $arguments
+  if ($record) { Remove-Item Env:AETHER_CMD -ErrorAction SilentlyContinue }
   if ($out.Count -gt 0 -and "$($out[0])".StartsWith('#aether-stamp:')) {
     if ($out[0] -ne $global:__AetherStamp) {
       $global:__AetherStamp = $out[0]
@@ -509,13 +580,13 @@ if (Get-Module -Name PSReadLine) {
 const ZSH: &str = r#"# AETHER — intégration Zsh (générée par « aether-prompt init zsh »)
 zmodload zsh/datetime 2>/dev/null
 typeset -g __aether_bin={BIN}
-typeset -g __aether_stamp='' __aether_code=0 __aether_start=''
+typeset -g __aether_stamp='' __aether_code=0 __aether_start='' __aether_cmd='' __aether_lastdir=''
 
-__aether_preexec() { __aether_start=$EPOCHREALTIME }
+__aether_preexec() { __aether_start=$EPOCHREALTIME; __aether_cmd=$1 }
 
 __aether_render() {
   local out first
-  out="$("$__aether_bin" prompt --shell zsh --status "$__aether_code" --duration "${1:-0}" --width "$COLUMNS" --time "$(strftime %H:%M $EPOCHSECONDS)" --cwd "$PWD" --stamp $2)"
+  out="$(AETHER_CMD="$__aether_cmd" "$__aether_bin" prompt --shell zsh --status "$__aether_code" --duration "${1:-0}" --width "$COLUMNS" --time "$(strftime %H:%M $EPOCHSECONDS)" --cwd "$PWD" --stamp "${@:2}")"
   first=${out%%$'\n'*}
   if [[ $first == '#aether-stamp:'* ]]; then
     [[ $out == *$'\n'* ]] && out=${out#*$'\n'} || out=''
@@ -530,13 +601,20 @@ __aether_render() {
 __aether_precmd() {
   __aether_code=$?
   local dur=0
+  local -a flags
   if [[ -n $__aether_start ]]; then
     dur=$(( (EPOCHREALTIME - __aether_start) * 1000 ))
     dur=${dur%.*}
     __aether_start=''
+    flags+=(--record)
+  fi
+  if [[ $PWD != "$__aether_lastdir" ]]; then
+    __aether_lastdir=$PWD
+    flags+=(--entered)
   fi
   printf '\e]133;D;%s\a\e]7;file://%s%s\a' "$__aether_code" "$HOST" "$PWD"
-  __aether_render "$dur"
+  __aether_render "$dur" "${flags[@]}"
+  __aether_cmd=''
 }
 
 __aether_line_finish() {
@@ -564,12 +642,32 @@ fi
 
 const BASH: &str = r#"# AETHER — intégration Bash (générée par « aether-prompt init bash »)
 __aether_bin={BIN}
+__aether_histnum=''
+__aether_lastdir=''
 
 __aether_prompt() {
   local code=$?
   printf '\e]133;D;%s\a\e]7;file://%s%s\a' "$code" "${HOSTNAME:-localhost}" "$PWD"
+  # Dernière ligne de l'historique : « 123  commande ». Un nouveau numéro = une commande lancée.
+  local h num cmd='' flags=()
+  h=$(HISTTIMEFORMAT= builtin history 1 2>/dev/null)
+  h=${h#"${h%%[![:space:]]*}"}
+  num=${h%%[!0-9]*}
+  if [[ -n $num && $num != "$__aether_histnum" ]]; then
+    if [[ -n $__aether_histnum ]]; then
+      cmd=${h#"$num"}
+      cmd=${cmd#\*}
+      cmd=${cmd#"${cmd%%[![:space:]]*}"}
+      flags+=(--record)
+    fi
+    __aether_histnum=$num
+  fi
+  if [[ $PWD != "$__aether_lastdir" ]]; then
+    __aether_lastdir=$PWD
+    flags+=(--entered)
+  fi
   local out
-  out="$("$__aether_bin" prompt --shell bash --status "$code" --width "${COLUMNS:-0}" --time "$(printf '%(%H:%M)T' -1)" --cwd "$PWD")"
+  out="$(AETHER_CMD="$cmd" "$__aether_bin" prompt --shell bash --status "$code" --width "${COLUMNS:-0}" --time "$(printf '%(%H:%M)T' -1)" --cwd "$PWD" ${flags[@]+"${flags[@]}"})"
   PS1="$out"
   return $code
 }
@@ -580,11 +678,27 @@ PROMPT_COMMAND="__aether_prompt${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
 const FISH: &str = r#"# AETHER — intégration Fish (générée par « aether-prompt init fish »)
 set -g __aether_bin {BIN}
 set -g __aether_stamp ''
+set -g __aether_lastdir ''
+
+function __aether_postexec --on-event fish_postexec
+    set -g __aether_cmd $argv[1]
+end
 
 function fish_prompt
     set -l code $status
     printf '\e]133;D;%s\a\e]7;file://%s%s\a' $code (hostname) $PWD
-    set -l out ($__aether_bin prompt --shell fish --status $code --duration $CMD_DURATION --width $COLUMNS --time (date +%H:%M) --cwd $PWD --stamp)
+    set -l flags
+    set -l cmd ''
+    if set -q __aether_cmd
+        set flags --record
+        set cmd $__aether_cmd
+        set -e __aether_cmd
+    end
+    if test "$PWD" != "$__aether_lastdir"
+        set -g __aether_lastdir $PWD
+        set -a flags --entered
+    end
+    set -l out (env AETHER_CMD="$cmd" $__aether_bin prompt --shell fish --status $code --duration $CMD_DURATION --width $COLUMNS --time (date +%H:%M) --cwd $PWD --stamp $flags)
     if string match -q '#aether-stamp:*' -- $out[1]
         if test "$out[1]" != "$__aether_stamp"
             set -g __aether_stamp $out[1]
@@ -647,6 +761,7 @@ mod tests {
             find: Some(("/opt/aefind".into(), ["ctrl+t".into(), "ctrl+r".into(), "".into()])),
             files: Some("/opt/aefiles".into()),
             suggest: Some("#6c7086".into()),
+            hist: Some(("/opt/aehist".into(), "ctrl+r".into())),
         };
         let pw = plugins(Shell::Pwsh, &p);
         assert!(pw.contains("function global:j { $p = __AetherPlugin '/opt/aejump' (@('query') + $args)"), "{pw}");
@@ -664,6 +779,10 @@ mod tests {
         let f = plugins(Shell::Fish, &p);
         assert!(f.contains("bind \\ct __aether_find_files"), "{f}");
         assert!(f.contains("set -g fish_color_autosuggestion 6c7086"));
+        assert!(pw.contains("AetherHist") && pw.contains("__AetherPlugin '/opt/aehist' @('--shell', 'pwsh'"), "{pw}");
+        assert!(b.contains("bind -x '\"\\C-r\": __aether_hist'"), "{b}");
+        assert!(z.contains("bindkey '^R' __aether_hist"));
+        assert!(f.contains("bind \\cr __aether_hist"));
         assert!(plugins(Shell::Pwsh, &PluginInit::default()).is_empty());
     }
 

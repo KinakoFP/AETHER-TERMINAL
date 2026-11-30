@@ -54,6 +54,8 @@ impl Ctx {
             Needs::Find => p.has(PluginId::Aefind),
             Needs::Suggest => p.has(PluginId::Aesuggest),
             Needs::Files => p.has(PluginId::Aefiles),
+            Needs::Hist => p.has(PluginId::Aehist),
+            Needs::Note => p.has(PluginId::Aenote),
         }
     }
 

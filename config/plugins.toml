@@ -16,8 +16,15 @@
 #   aefind     recherche floue : fichiers, historique, dossiers (façon fzf)
 #   aesuggest  suggestion grisée tirée de l'historique, → pour accepter
 #   aefiles    explorateur en 3 colonnes ; le shell suit le dossier en sortant
+#   aehist     historique enrichi (dossier, code, durée) façon atuin : Ctrl+R
+#              l'ouvre à la place de l'historique simple ; « aehist --stats »
+#   aenote     notes et tâches par projet, rappelées en entrant dans le dossier
+#
+# Toujours disponibles aussi :
+#   aeproc     gestionnaire de processus (tri, filtre, arrêt)
+#   aenote     « aenote add … », « aenote » pour la liste
 # Retirez un nom de la liste pour ne plus le charger.
-enabled = ["aejump", "aefind", "aesuggest", "aefiles"]
+enabled = ["aejump", "aefind", "aesuggest", "aefiles", "aehist", "aenote"]
 
 [startup]
 # Afficher aefetch à l'ouverture de chaque shell intégré.

@@ -1,6 +1,6 @@
 [package]
 name = "aether-cli"
-description = "Commandes d'Aether : aether-prompt, aethemes et les plugins (aefetch, aecolors, aeclock, aesys, aejump, aefind, aefiles, aegit, aepeek, aehelp)"
+description = "Commandes d'Aether : aether-prompt, aethemes et les plugins (aefetch, aecolors, aeclock, aesys, aejump, aefind, aefiles, aegit, aepeek, aehelp, aehist, aenote, aeproc)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

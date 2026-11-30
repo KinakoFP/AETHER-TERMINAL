@@ -102,6 +102,7 @@ mod tests {
             theme: Some("nebula".into()),
             font_size: None,
             integration: None,
+            reconnect: false,
             detected: true,
         }
     }

@@ -84,6 +84,44 @@ pub(crate) fn validate(c: &Config, errors: &mut Vec<ConfigError>) {
     range(errors, f, "window.radius", a.window.radius, 0, 32);
     range(errors, f, "window.border_width", a.window.border_width, 0, 8);
     range(errors, f, "window.gap", a.window.gap, 0, 32);
+    range(errors, f, "tiling.master_ratio", a.tiling.master_ratio, 0.2, 0.8);
+    range(errors, f, "background.blur", a.background.blur, 0, 40);
+    range(errors, f, "background.dim", a.background.dim, 0.0, 0.9);
+    if a.background.image.contains('\0') {
+        errors.push(ConfigError::new(f, "background.image : chemin invalide"));
+    }
+
+    // main.toml (suite)
+    range(errors, "main.toml", "notifications.long_command", c.main.notifications.long_command, 0, 86_400);
+    let ed = &c.main.editor;
+    if ed.command.trim().is_empty() {
+        errors.push(ConfigError::new("main.toml", "editor.command ne peut pas être vide (\"auto\" pour le choix automatique)"));
+    }
+    if ed.args.iter().any(|a| a.contains('\0')) {
+        errors.push(ConfigError::new("main.toml", "editor.args : argument invalide"));
+    }
+
+    // layouts.toml
+    let f = "layouts.toml";
+    let mut layout_ids = HashSet::new();
+    for (i, l) in c.layouts.iter().enumerate() {
+        let label = if l.id.is_empty() { format!("disposition n°{}", i + 1) } else { format!("disposition « {} »", l.id) };
+        if !valid_profile_id(&l.id) {
+            errors.push(ConfigError::new(f, format!("{label} : id requis, en minuscules, chiffres, - ou _")));
+        } else if !layout_ids.insert(l.id.clone()) {
+            errors.push(ConfigError::new(f, format!("{label} : id en double")));
+        }
+        if l.pane.is_empty() || l.pane.len() > 9 {
+            errors.push(ConfigError::new(f, format!("{label} : 1 à 9 fenêtres ([[layout.pane]]) attendues")));
+        }
+        for (j, p) in l.pane.iter().enumerate() {
+            if let Some(cmd) = &p.command {
+                if cmd.contains('\n') || cmd.contains('\r') || cmd.len() > 1000 {
+                    errors.push(ConfigError::new(f, format!("{label}, fenêtre {} : commande sur une seule ligne attendue", j + 1)));
+                }
+            }
+        }
+    }
 
     // plugins.toml
     let f = "plugins.toml";

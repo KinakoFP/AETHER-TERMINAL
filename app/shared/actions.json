@@ -278,5 +278,61 @@
   {
     "id": "config.errors",
     "title": "Afficher les erreurs de configuration"
+  },
+  {
+    "id": "scratchpad.toggle",
+    "title": "Fenêtre spéciale : afficher / cacher (terminal par-dessus tout)"
+  },
+  {
+    "id": "layout.cycle",
+    "title": "Disposition suivante de l'espace (dwindle, master, colonnes)"
+  },
+  {
+    "id": "layout.menu",
+    "title": "Ouvrir une disposition nommée (layouts.toml)"
+  },
+  {
+    "id": "group.toggle",
+    "title": "Grouper en onglets avec la fenêtre suivante / défaire le groupe"
+  },
+  {
+    "id": "group.next",
+    "title": "Onglet suivant du groupe"
+  },
+  {
+    "id": "group.prev",
+    "title": "Onglet précédent du groupe"
+  },
+  {
+    "id": "pane.broadcast.toggle",
+    "title": "Taper dans toutes les fenêtres de l'espace (activer / arrêter)"
+  },
+  {
+    "id": "block.prev",
+    "title": "Commande précédente (remonter au prompt d'avant)"
+  },
+  {
+    "id": "block.next",
+    "title": "Commande suivante"
+  },
+  {
+    "id": "block.copy.output",
+    "title": "Copier la sortie de la dernière commande"
+  },
+  {
+    "id": "block.select.output",
+    "title": "Sélectionner la sortie de la dernière commande"
+  },
+  {
+    "id": "copy.mode",
+    "title": "Mode copie au clavier (façon vi)"
+  },
+  {
+    "id": "wallpaper.pick",
+    "title": "Choisir une image de fond…"
+  },
+  {
+    "id": "wallpaper.theme",
+    "title": "Créer un thème aux couleurs de l'image de fond"
   }
 ]

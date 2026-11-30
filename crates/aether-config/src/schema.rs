@@ -16,6 +16,54 @@ pub struct MainConfig {
     pub shell: ShellIntegration,
     pub topbar: Topbar,
     pub statusbar: Statusbar,
+    pub session: SessionOptions,
+    pub notifications: Notifications,
+    pub editor: Editor,
+}
+
+/// Rouvrir les espaces, fenêtres et dossiers de la dernière fois.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SessionOptions {
+    pub restore: bool,
+}
+
+impl Default for SessionOptions {
+    fn default() -> Self {
+        Self { restore: true }
+    }
+}
+
+/// Notification quand une longue commande se termine hors de vue.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Notifications {
+    /// Durée minimale (secondes) d'une commande pour être signalée. 0 = jamais.
+    pub long_command: u32,
+    /// Notifier aussi quand Aether est au premier plan mais la fenêtre ailleurs.
+    pub when_focused: bool,
+}
+
+impl Default for Notifications {
+    fn default() -> Self {
+        Self { long_command: 10, when_focused: true }
+    }
+}
+
+/// Éditeur ouvert par Ctrl+clic sur un chemin `fichier:ligne`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Editor {
+    /// `auto` : VS Code s'il est installé, sinon l'application par défaut.
+    pub command: String,
+    /// Arguments ; `{file}`, `{line}` et `{col}` sont remplacés. Vide : selon l'éditeur.
+    pub args: Vec<String>,
+}
+
+impl Default for Editor {
+    fn default() -> Self {
+        Self { command: "auto".into(), args: Vec::new() }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -27,11 +75,20 @@ pub struct General {
     pub copy_on_select: bool,
     /// Lancer Aether à l'ouverture de session Windows.
     pub launch_at_startup: bool,
+    /// Images dans le terminal (Sixel, protocole iTerm).
+    pub images: bool,
 }
 
 impl Default for General {
     fn default() -> Self {
-        Self { default_profile: "auto".into(), scrollback: 10_000, confirm_close: true, copy_on_select: true, launch_at_startup: false }
+        Self {
+            default_profile: "auto".into(),
+            scrollback: 10_000,
+            confirm_close: true,
+            copy_on_select: true,
+            launch_at_startup: false,
+            images: true,
+        }
     }
 }
 
@@ -137,10 +194,15 @@ pub enum PluginId {
     Aesuggest,
     /// `aefiles` change le dossier du shell en sortant.
     Aefiles,
+    /// Historique enrichi (dossier, code, durée) ; Ctrl+R l'ouvre.
+    Aehist,
+    /// Rappel des notes du projet en entrant dans son dossier.
+    Aenote,
 }
 
 impl PluginId {
-    pub const ALL: [PluginId; 4] = [PluginId::Aejump, PluginId::Aefind, PluginId::Aesuggest, PluginId::Aefiles];
+    pub const ALL: [PluginId; 6] =
+        [PluginId::Aejump, PluginId::Aefind, PluginId::Aesuggest, PluginId::Aefiles, PluginId::Aehist, PluginId::Aenote];
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -196,6 +258,65 @@ pub struct Appearance {
     pub window: Window,
     /// Forme de la ligne de commande, indépendante du thème.
     pub prompt: PromptOverride,
+    /// Disposition des fenêtres d'un espace.
+    pub tiling: Tiling,
+    /// Image derrière les fenêtres.
+    pub background: Background,
+}
+
+/// Façon de ranger les fenêtres d'un espace.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Arrangement {
+    /// Chaque fenêtre divise celle d'où elle vient (à droite ou dessous).
+    #[default]
+    Dwindle,
+    /// Une grande fenêtre à gauche, les autres empilées à droite.
+    Master,
+    /// Toutes les fenêtres côte à côte, en colonnes égales.
+    Columns,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Tiling {
+    pub layout: Arrangement,
+    /// Part de la grande fenêtre en disposition `master` (0.2 à 0.8).
+    pub master_ratio: f32,
+}
+
+impl Default for Tiling {
+    fn default() -> Self {
+        Self { layout: Arrangement::Dwindle, master_ratio: 0.55 }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BackgroundFit {
+    #[default]
+    Cover,
+    Contain,
+    Center,
+    Tile,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Background {
+    /// Chemin d'une image (png, jpg, webp, gif, bmp). Vide : aucune.
+    pub image: String,
+    /// Flou en pixels (0 à 40).
+    pub blur: u32,
+    /// Assombrissement (0 à 0.9).
+    pub dim: f32,
+    pub fit: BackgroundFit,
+}
+
+impl Default for Background {
+    fn default() -> Self {
+        Self { image: String::new(), blur: 0, dim: 0.25, fit: BackgroundFit::Cover }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -227,6 +348,8 @@ impl Default for Appearance {
             cursor: Cursor::default(),
             window: Window::default(),
             prompt: PromptOverride::default(),
+            tiling: Tiling::default(),
+            background: Background::default(),
         }
     }
 }
@@ -362,12 +485,67 @@ impl Default for Window {
 pub struct Animations {
     pub enabled: bool,
     pub duration_ms: u32,
+    /// Ouverture et fermeture des fenêtres.
+    pub windows: WindowAnimation,
+    /// Changement d'espace (Ctrl+1…9).
+    pub workspaces: WorkspaceAnimation,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WindowAnimation {
+    /// Légère mise à l'échelle, comme Hyprland.
+    #[default]
+    Pop,
+    Slide,
+    Fade,
+    None,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WorkspaceAnimation {
+    #[default]
+    Slide,
+    Fade,
+    None,
 }
 
 impl Default for Animations {
     fn default() -> Self {
-        Self { enabled: true, duration_ms: 140 }
+        Self { enabled: true, duration_ms: 140, windows: WindowAnimation::Pop, workspaces: WorkspaceAnimation::Slide }
     }
+}
+
+// ------------------------------------------------------------ layouts.toml
+
+/// Dispositions nommées : un espace prêt à l'emploi (fenêtres, dossiers, commandes).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct LayoutsFile {
+    pub layout: Vec<LayoutDef>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct LayoutDef {
+    pub id: String,
+    pub name: String,
+    /// Disposition de l'espace (celle de appearance.toml si absente).
+    pub arrangement: Option<Arrangement>,
+    /// Dossier de toutes les fenêtres (sauf si une fenêtre a le sien).
+    pub cwd: Option<String>,
+    pub pane: Vec<LayoutPane>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct LayoutPane {
+    /// Profil (celui par défaut si absent).
+    pub profile: Option<String>,
+    pub cwd: Option<String>,
+    /// Commande tapée dans le shell une fois prêt.
+    pub command: Option<String>,
 }
 
 // --------------------------------------------------------- keybindings.toml
@@ -391,12 +569,14 @@ pub struct Binding {
 #[serde(default, deny_unknown_fields)]
 pub struct ProfilesFile {
     pub auto_detect: bool,
+    /// Un profil par hôte de ~/.ssh/config.
+    pub ssh_detect: bool,
     pub profile: Vec<ProfileDef>,
 }
 
 impl Default for ProfilesFile {
     fn default() -> Self {
-        Self { auto_detect: true, profile: Vec::new() }
+        Self { auto_detect: true, ssh_detect: true, profile: Vec::new() }
     }
 }
 
@@ -415,6 +595,8 @@ pub struct ProfileDef {
     pub integration: Option<bool>,
     /// Masque un profil (utile pour cacher un profil détecté).
     pub hidden: bool,
+    /// Relancer la session si elle se coupe (défaut : oui pour SSH).
+    pub reconnect: Option<bool>,
 }
 
 // ------------------------------------------------------------------ thèmes
@@ -541,6 +723,7 @@ pub struct Config {
     pub keybindings: Vec<Binding>,
     pub profiles: ProfilesFile,
     pub plugins: PluginsFile,
+    pub layouts: Vec<LayoutDef>,
     pub themes: BTreeMap<String, Theme>,
 }
 

@@ -1,0 +1,29 @@
+# Dispositions nommées : un espace prêt à l'emploi, ouvert depuis la palette
+# (Ctrl+Shift+P › « Disposition : … ») ou avec Alt+L.
+#
+# [[layout]]
+# id = "dev"                      # minuscules, chiffres, - ou _
+# name = "Développement"
+# arrangement = "master"          # dwindle, master ou columns (facultatif)
+# cwd = "~/projets/mon-app"       # dossier de toutes les fenêtres (facultatif)
+#
+# [[layout.pane]]                 # 1 à 9 fenêtres, dans l'ordre
+# command = "nvim ."              # tapé dans le shell une fois prêt (facultatif)
+#
+# [[layout.pane]]
+# command = "npm run dev"
+#
+# [[layout.pane]]
+# profile = "wsl-ubuntu"          # facultatif : profil de profiles.toml
+# cwd = "~"                       # facultatif : dossier propre à cette fenêtre
+
+[[layout]]
+id = "trio"
+name = "Trois shells (grande fenêtre + deux)"
+arrangement = "master"
+
+[[layout.pane]]
+
+[[layout.pane]]
+
+[[layout.pane]]

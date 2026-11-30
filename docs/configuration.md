@@ -169,6 +169,13 @@ conservés.
 
 ## profiles.toml
 
+`ssh_detect = true` (par défaut) ajoute un profil « SSH — hôte » pour chaque
+entrée `Host` de `~/.ssh/config` (sans les motifs `*`, `?`, `!` ; les
+`Include` ne sont pas suivis). Un profil SSH se **reconnecte tout seul** si
+la connexion tombe (2 s, puis 4, 8… jusqu'à 30 s ; Échap annule, Entrée
+reconnecte tout de suite). `reconnect = true/false` le règle pour n'importe
+quel profil. Les distributions WSL sont détectées toutes seules.
+
 ```toml
 auto_detect = true   # PowerShell 7, Windows PowerShell, CMD, Git Bash, WSL
 
@@ -192,6 +199,79 @@ Ids des profils détectés : `pwsh`, `windows-powershell`, `cmd`, `git-bash`,
 - SSH : `command = "ssh.exe"`, `args = ["utilisateur@hôte"]` (OpenSSH de
   Windows). Les mots de passe ne sont jamais stockés par Aether : utilisez
   des clés et `ssh-agent`.
+
+## Session, notifications, éditeur (main.toml)
+
+```toml
+[general]
+images = true          # images dans le terminal (Sixel, protocole iTerm) : aepeek photo.png
+
+[session]
+restore = true         # rouvrir espaces, fenêtres, groupes, dispositions et dossiers
+
+[notifications]
+long_command = 10      # notification si une commande d'au moins 10 s finit hors de vue (0 = jamais)
+when_focused = true    # message dans Aether si vous êtes dans une autre fenêtre d'Aether
+
+[editor]
+command = "auto"       # Ctrl+clic sur un chemin : "auto" = VS Code (ou Cursor, Codium), sinon l'appli par défaut
+args = []              # ex. ["--goto", "{file}:{line}:{col}"] ; connu pour code, cursor, zed, subl, notepad++, JetBrains
+```
+
+La session est enregistrée dans `session.json` (dossier d'Aether) : la
+disposition et le dossier de chaque fenêtre, jamais le contenu des
+terminaux. Les commandes en cours ne sont pas relancées.
+
+## Disposition, fond d'écran (appearance.toml)
+
+```toml
+[tiling]
+layout = "dwindle"     # "dwindle", "master" ou "columns" (Alt+A change l'espace en cours)
+master_ratio = 0.55    # part de la grande fenêtre en "master" (0.2 à 0.8)
+
+[background]
+image = ""             # chemin d'une image ; Ctrl+Shift+A › Fond d'écran › Choisir…
+blur = 0               # 0 à 40 px
+dim = 0.25             # 0 à 0.9
+fit = "cover"          # "cover", "contain", "center", "tile"
+```
+
+Le panneau Apparence crée aussi un thème « Fond d'écran »
+(`themes/custom/fond-ecran.toml`) aux couleurs de l'image : fond sombre
+teinté par l'image, accent tiré de sa couleur vive dominante, 16 couleurs
+prises dans l'image quand elle en a de proches (façon pywal).
+
+## animations.toml
+
+```toml
+enabled = true
+duration_ms = 140
+windows = "pop"        # ouverture/fermeture : "pop", "slide", "fade", "none"
+workspaces = "slide"   # changement d'espace : "slide", "fade", "none"
+```
+
+## layouts.toml
+
+Des espaces prêts à l'emploi, ouverts par Alt+L ou la palette
+(« Disposition : … ») :
+
+```toml
+[[layout]]
+id = "dev"
+name = "Développement"
+arrangement = "master"         # facultatif
+cwd = "~/projets/mon-app"      # facultatif, pour toutes les fenêtres
+
+[[layout.pane]]
+command = "nvim ."             # tapée dans le shell dès qu'il est prêt
+
+[[layout.pane]]
+command = "npm run dev"
+
+[[layout.pane]]
+profile = "wsl-ubuntu"         # facultatif
+cwd = "~"                      # facultatif
+```
 
 ## keybindings.toml
 

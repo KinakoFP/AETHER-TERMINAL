@@ -2,3 +2,8 @@
 enabled = true
 # Durée de base en millisecondes (0 à 1000).
 duration_ms = 140
+# Ouverture et fermeture des fenêtres : "pop" (léger zoom, façon Hyprland),
+# "slide", "fade" ou "none".
+windows = "pop"
+# Changement d'espace (Ctrl+1…9) : "slide", "fade" ou "none".
+workspaces = "slide"

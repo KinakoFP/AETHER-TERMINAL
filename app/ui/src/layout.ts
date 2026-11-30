@@ -5,28 +5,61 @@
 
 export type Dir = "row" | "column";
 
-export type LayoutNode =
-  | { type: "leaf"; pane: number }
-  | { type: "split"; dir: Dir; ratio: number; a: LayoutNode; b: LayoutNode };
+/**
+ * Une feuille est une case de l'écran. Elle peut contenir un groupe à onglets
+ * (`stack`, façon groupes de Hyprland) : plusieurs fenêtres dans la même
+ * case, `pane` étant celle affichée.
+ */
+export type Leaf = { type: "leaf"; pane: number; stack?: number[] };
+export type LayoutNode = Leaf | { type: "split"; dir: Dir; ratio: number; a: LayoutNode; b: LayoutNode };
 
-export const leaf = (pane: number): LayoutNode => ({ type: "leaf", pane });
+const cell = (pane: number): Leaf => ({ type: "leaf", pane });
+export const leaf = (pane: number): LayoutNode => cell(pane);
 
-/** Panneaux dans l'ordre de lecture (gauche→droite, haut→bas). */
+/** Façon de ranger les cases d'un espace. */
+export type Arrangement = "dwindle" | "master" | "columns";
+
+/** Fenêtres affichées, dans l'ordre de lecture (gauche→droite, haut→bas). */
 export function panes(node: LayoutNode): number[] {
   return node.type === "leaf" ? [node.pane] : [...panes(node.a), ...panes(node.b)];
 }
 
-/** Divise le panneau `target` ; le nouveau panneau se place après (droite ou dessous). */
+/** Toutes les fenêtres rangées, y compris celles cachées dans un groupe à onglets. */
+export function allPanes(node: LayoutNode): number[] {
+  return leaves(node).flatMap((l) => l.stack ?? [l.pane]);
+}
+
+/** Cases dans l'ordre de lecture. */
+export function leaves(node: LayoutNode): Leaf[] {
+  return node.type === "leaf" ? [node] : [...leaves(node.a), ...leaves(node.b)];
+}
+
+const holds = (l: Leaf, id: number) => l.pane === id || !!l.stack?.includes(id);
+
+/** Case qui contient la fenêtre (affichée ou dans le groupe). */
+export function leafOf(node: LayoutNode, id: number): Leaf | null {
+  return leaves(node).find((l) => holds(l, id)) ?? null;
+}
+
+/** Divise la case de `target` ; le nouveau panneau se place après (droite ou dessous). */
 export function splitPane(node: LayoutNode, target: number, created: number, dir: Dir): LayoutNode {
   if (node.type === "leaf") {
-    return node.pane === target ? { type: "split", dir, ratio: 0.5, a: node, b: leaf(created) } : node;
+    return holds(node, target) ? { type: "split", dir, ratio: 0.5, a: node, b: cell(created) } : node;
   }
   return { ...node, a: splitPane(node.a, target, created, dir), b: splitPane(node.b, target, created, dir) };
 }
 
 /** Retire un panneau ; son voisin prend la place libérée. `null` si l'arbre devient vide. */
 export function removePane(node: LayoutNode, target: number): LayoutNode | null {
-  if (node.type === "leaf") return node.pane === target ? null : node;
+  if (node.type === "leaf") {
+    if (node.stack?.includes(target)) {
+      const rest = node.stack.filter((id) => id !== target);
+      const i = node.stack.indexOf(target);
+      const shown = node.pane === target ? rest[Math.min(i, rest.length - 1)] : node.pane;
+      return rest.length > 1 ? { type: "leaf", pane: shown, stack: rest } : leaf(rest[0]);
+    }
+    return node.pane === target ? null : node;
+  }
   const a = removePane(node.a, target);
   const b = removePane(node.b, target);
   if (!a) return b;
@@ -34,14 +67,69 @@ export function removePane(node: LayoutNode, target: number): LayoutNode | null 
   return { ...node, a, b };
 }
 
-/** Échange deux panneaux de place. */
+/** Remplace chaque case par `f(case)`. */
+function mapLeaves(node: LayoutNode, f: (l: Leaf) => Leaf): LayoutNode {
+  return node.type === "leaf" ? f(node) : { ...node, a: mapLeaves(node.a, f), b: mapLeaves(node.b, f) };
+}
+
+/** Échange deux cases de place (avec leur groupe éventuel). */
 export function swapPanes(node: LayoutNode, x: number, y: number): LayoutNode {
-  if (node.type === "leaf") {
-    if (node.pane === x) return leaf(y);
-    if (node.pane === y) return leaf(x);
-    return node;
-  }
-  return { ...node, a: swapPanes(node.a, x, y), b: swapPanes(node.b, x, y) };
+  const lx = leafOf(node, x);
+  const ly = leafOf(node, y);
+  if (!lx || !ly || lx === ly) return node;
+  return mapLeaves(node, (l) => (l === lx ? ly : l === ly ? lx : l));
+}
+
+/**
+ * Met `joiner` dans le groupe à onglets de la case de `target` (créé au
+ * besoin) ; `joiner` quitte sa propre case et devient l'onglet affiché.
+ */
+export function groupInto(node: LayoutNode, target: number, joiner: number): LayoutNode {
+  if (target === joiner || !leafOf(node, target)) return node;
+  const rest = leafOf(node, joiner) ? removePane(node, joiner) : node;
+  if (!rest) return node;
+  return mapLeaves(rest, (l) => (holds(l, target) ? { type: "leaf", pane: joiner, stack: [...(l.stack ?? [l.pane]), joiner] } : l));
+}
+
+/** Défait le groupe de `id` : chaque onglet retrouve sa propre case, à droite. */
+export function ungroup(node: LayoutNode, id: number): LayoutNode {
+  const l = leafOf(node, id);
+  if (!l?.stack) return node;
+  const members = l.stack;
+  let out = mapLeaves(node, (x) => (x === l ? cell(members[0]) : x));
+  for (let i = 1; i < members.length; i++) out = splitPane(out, members[i - 1], members[i], "row");
+  return out;
+}
+
+/** Affiche l'onglet `id` de son groupe. */
+export function showInStack(node: LayoutNode, id: number): LayoutNode {
+  return mapLeaves(node, (l) => (l.stack?.includes(id) ? { ...l, pane: id } : l));
+}
+
+/** Défait tous les groupes. */
+export function flatten(node: LayoutNode): LayoutNode {
+  let out = node;
+  for (const l of leaves(node)) if (l.stack) out = ungroup(out, l.pane);
+  return out;
+}
+
+/** Cases en chaîne de tailles égales dans une direction. */
+function chain(list: Leaf[], dir: Dir): LayoutNode {
+  if (list.length === 1) return list[0];
+  return { type: "split", dir, ratio: 1 / list.length, a: list[0], b: chain(list.slice(1), dir) };
+}
+
+/**
+ * Arbre affiché selon la disposition : `dwindle` garde l'arbre tel quel,
+ * `master` met la première case à gauche (part `ratio`) et empile les autres,
+ * `columns` met toutes les cases côte à côte.
+ */
+export function arranged(node: LayoutNode, kind: Arrangement, ratio = 0.55): LayoutNode {
+  if (kind === "dwindle") return node;
+  const list = leaves(node);
+  if (list.length === 1) return list[0];
+  if (kind === "columns") return chain(list, "row");
+  return { type: "split", dir: "row", ratio: clampRatio(ratio), a: list[0], b: chain(list.slice(1), "column") };
 }
 
 /** Panneau voisin dans l'ordre de lecture, en boucle. */
@@ -105,11 +193,11 @@ export function neighbor(rects: Map<number, Rect>, current: number, dir: Directi
   return best?.id ?? null;
 }
 
-/** Même disposition, mais les panneaux sont placés dans `order` (ordre de lecture). */
+/** Même disposition, mais les cases sont placées dans `order` (fenêtres affichées, ordre de lecture). */
 export function relabel(node: LayoutNode, order: number[]): LayoutNode {
+  const byPane = new Map(leaves(node).map((l) => [l.pane, l]));
   let i = 0;
-  const walk = (n: LayoutNode): LayoutNode => (n.type === "leaf" ? leaf(order[i++] ?? n.pane) : { ...n, a: walk(n.a), b: walk(n.b) });
-  return walk(node);
+  return mapLeaves(node, (l) => byPane.get(order[i++]) ?? l);
 }
 
 /**
@@ -132,4 +220,27 @@ export function cascade(from: Rect, area: { width: number; height: number }, ste
   if (x + from.w > area.width) x = Math.max(0, step);
   if (y + from.h > area.height) y = Math.max(0, step);
   return { x, y, w: from.w, h: from.h };
+}
+
+/** Même arbre, chaque numéro de fenêtre passé par `f` (restauration de session). */
+export function mapIds(node: LayoutNode, f: (id: number) => number): LayoutNode {
+  return mapLeaves(node, (l) => (l.stack ? { type: "leaf", pane: f(l.pane), stack: l.stack.map(f) } : cell(f(l.pane))));
+}
+
+/** Arbre lu depuis un fichier : vérifié avant usage (null s'il est abîmé). */
+export function sanitize(raw: unknown): LayoutNode | null {
+  const n = raw as Record<string, unknown> | null;
+  if (!n || typeof n !== "object") return null;
+  if (n.type === "leaf") {
+    if (typeof n.pane !== "number") return null;
+    const stack = Array.isArray(n.stack) && n.stack.length > 1 && n.stack.every((x) => typeof x === "number") ? (n.stack as number[]) : undefined;
+    if (stack && !stack.includes(n.pane)) return null;
+    return stack ? { type: "leaf", pane: n.pane, stack } : cell(n.pane);
+  }
+  if (n.type === "split" && (n.dir === "row" || n.dir === "column") && typeof n.ratio === "number") {
+    const a = sanitize(n.a);
+    const b = sanitize(n.b);
+    return a && b ? { type: "split", dir: n.dir, ratio: clampRatio(n.ratio), a, b } : null;
+  }
+  return null;
 }

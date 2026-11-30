@@ -22,6 +22,7 @@ pub enum ShellKind {
     Zsh,
     Fish,
     Sh,
+    Ssh,
     Custom,
 }
 
@@ -39,6 +40,8 @@ pub struct Profile {
     pub font_size: Option<f32>,
     /// Intégration du moteur de prompt (None = réglage global).
     pub integration: Option<bool>,
+    /// Relancer la session si elle se termine en erreur (connexion perdue).
+    pub reconnect: bool,
     /// `true` si détecté automatiquement, `false` si déclaré par l'utilisateur.
     pub detected: bool,
 }
@@ -56,8 +59,87 @@ impl Profile {
             theme: None,
             font_size: None,
             integration: None,
+            reconnect: kind == ShellKind::Ssh,
             detected: true,
         }
+    }
+}
+
+/// Commande qui ressemble à un client SSH (`ssh`, `ssh.exe`, chemin complet).
+pub fn is_ssh_command(command: &str) -> bool {
+    let name = command.rsplit(['/', '\\']).next().unwrap_or(command).to_ascii_lowercase();
+    name == "ssh" || name == "ssh.exe"
+}
+
+/// Hôtes nommés d'un fichier ~/.ssh/config (lignes `Host`), sans les motifs
+/// (`*`, `?`, `!`), dans l'ordre, sans doublon. `Include` n'est pas suivi.
+pub fn parse_ssh_config(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for line in text.lines() {
+        let line = line.trim();
+        if line.starts_with('#') {
+            continue;
+        }
+        let mut words = line.split(|c: char| c.is_whitespace() || c == '=').filter(|w| !w.is_empty());
+        let Some(key) = words.next() else { continue };
+        if !key.eq_ignore_ascii_case("host") {
+            continue;
+        }
+        for host in words {
+            let host = host.trim_matches('"');
+            if host.is_empty() || host.contains(['*', '?', '!']) || out.iter().any(|h| h == host) {
+                continue;
+            }
+            out.push(host.to_string());
+        }
+    }
+    out
+}
+
+/// `mon.serveur` → `ssh-mon-serveur`.
+pub fn ssh_profile_id(host: &str) -> String {
+    let mut id = String::from("ssh-");
+    let mut last_dash = true;
+    for c in host.chars() {
+        if c.is_ascii_alphanumeric() {
+            id.push(c.to_ascii_lowercase());
+            last_dash = false;
+        } else if !last_dash {
+            id.push('-');
+            last_dash = true;
+        }
+    }
+    let id = id.trim_end_matches('-').to_string();
+    id.chars().take(64).collect()
+}
+
+pub fn ssh_profiles(ssh: &str, hosts: &[String]) -> Vec<Profile> {
+    hosts
+        .iter()
+        .map(|h| {
+            let mut p = Profile::detected(&ssh_profile_id(h), &format!("SSH — {h}"), ShellKind::Ssh, ssh, &[]);
+            p.args = vec![h.clone()];
+            p
+        })
+        .collect()
+}
+
+/// Un profil par hôte de ~/.ssh/config, si un client SSH est installé.
+/// Rapide : lecture d'un fichier, aucun processus lancé.
+pub fn detect_ssh() -> Vec<Profile> {
+    let Some(home) = dirs::home_dir() else { return Vec::new() };
+    let Ok(text) = std::fs::read_to_string(home.join(".ssh").join("config")) else { return Vec::new() };
+    let path = std::env::var_os("PATH");
+    let exe = if cfg!(windows) { "ssh.exe" } else { "ssh" };
+    let mut found = find_in_path(exe, path.as_deref());
+    if found.is_none() && cfg!(windows) {
+        found = std::env::var_os("SystemRoot")
+            .map(|r| PathBuf::from(r).join("System32").join("OpenSSH").join("ssh.exe"))
+            .filter(|p| p.is_file());
+    }
+    match found {
+        Some(ssh) => ssh_profiles(&ssh.to_string_lossy(), &parse_ssh_config(&text)),
+        None => Vec::new(),
     }
 }
 
@@ -310,6 +392,9 @@ pub fn resolve(detected: Vec<Profile>, user: &[ProfileDef], auto_detect: bool) -
             if def.integration.is_some() {
                 existing.integration = def.integration;
             }
+            if let Some(r) = def.reconnect {
+                existing.reconnect = r;
+            }
             existing.detected = false;
         } else if !def.command.is_empty() {
             list.push(Profile {
@@ -323,6 +408,7 @@ pub fn resolve(detected: Vec<Profile>, user: &[ProfileDef], auto_detect: bool) -
                 theme: def.theme.clone(),
                 font_size: def.font_size,
                 integration: def.integration,
+                reconnect: def.reconnect.unwrap_or_else(|| is_ssh_command(&def.command)),
                 detected: false,
             });
         }
@@ -366,6 +452,20 @@ mod tests {
             v.extend_from_slice(&u.to_le_bytes());
         }
         v
+    }
+
+    #[test]
+    fn ssh_config_hosts() {
+        let text = "# commentaire\nHost perso\n  HostName 10.0.0.2\nHost *.interne bastion \"vps\"\nHost *\n  User x\nhost=perso\nMatch host foo\n";
+        assert_eq!(parse_ssh_config(text), vec!["perso", "bastion", "vps"]);
+        assert_eq!(ssh_profile_id("Mon.Serveur_01"), "ssh-mon-serveur-01");
+        let p = &ssh_profiles("/usr/bin/ssh", &["vps".into()])[0];
+        assert_eq!(p.kind, ShellKind::Ssh);
+        assert!(p.reconnect);
+        assert_eq!(p.args, vec!["vps"]);
+        assert!(is_ssh_command("C:\\Windows\\System32\\OpenSSH\\ssh.exe"));
+        assert!(is_ssh_command("ssh"));
+        assert!(!is_ssh_command("sshfs"));
     }
 
     #[test]
