@@ -76,3 +76,25 @@ gap = 6
 # celle du thème. Formes : twoline, powerline, pills, minimal, brackets,
 # breadcrumb, box, badge, classic, capsule, slant, hairline, ghost, rail, tags.
 # style = "capsule"
+
+[tiling]
+# Disposition des fenêtres d'un espace :
+#   "dwindle"  chaque nouvelle fenêtre divise celle d'où elle vient (Alt+D / Alt+Shift+D)
+#   "master"   une grande fenêtre à gauche, les autres empilées à droite
+#   "columns"  toutes côte à côte, en colonnes égales
+# Changer pour l'espace en cours : Alt+A.
+layout = "dwindle"
+# Part de la grande fenêtre en disposition "master" (0.2 à 0.8).
+master_ratio = 0.55
+
+[background]
+# Image derrière les fenêtres (png, jpg, webp, gif, bmp). "" = aucune : avec
+# un style translucide, c'est alors le fond d'écran Windows qui se voit.
+# Le plus simple : Ctrl+Shift+A › Fond d'écran › Choisir… ; le même panneau
+# crée un thème aux couleurs de l'image.
+image = ""
+# Flou (0 à 40 px) et assombrissement (0 à 0.9).
+blur = 0
+dim = 0.25
+# "cover" (remplit), "contain" (entière), "center", "tile" (mosaïque).
+fit = "cover"

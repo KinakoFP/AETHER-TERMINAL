@@ -80,3 +80,81 @@ describe("réorganisation", () => {
     expect(cascade({ x: 450, y: 10, w: 100, h: 50 }, { width: 500, height: 300 }).x).toBe(28);
   });
 });
+
+import { allPanes, arranged, flatten, groupInto, leafOf, showInStack, ungroup } from "../src/layout";
+
+describe("groupes à onglets", () => {
+  const base = () => splitPane(splitPane(leaf(1), 1, 2, "row"), 2, 3, "column");
+
+  it("met une fenêtre dans le groupe d'une autre puis le défait", () => {
+    let t = groupInto(base(), 1, 3);
+    expect(panes(t)).toEqual([3, 2]);
+    expect(allPanes(t)).toEqual([1, 3, 2]);
+    expect(leafOf(t, 1)?.stack).toEqual([1, 3]);
+    t = showInStack(t, 1);
+    expect(panes(t)).toEqual([1, 2]);
+    t = ungroup(t, 3);
+    expect(panes(t)).toEqual([1, 3, 2]);
+    expect(leafOf(t, 1)?.stack).toBeUndefined();
+  });
+
+  it("retirer un onglet affiche le voisin et dissout un groupe de un", () => {
+    let t = groupInto(groupInto(base(), 1, 2), 1, 3);
+    expect(leafOf(t, 1)?.stack).toEqual([1, 2, 3]);
+    t = removePane(t, 3)!;
+    expect(leafOf(t, 1)).toEqual({ type: "leaf", pane: 2, stack: [1, 2] });
+    t = removePane(t, 1)!;
+    expect(t).toEqual(leaf(2));
+  });
+
+  it("échange et déplace les cases avec leur groupe", () => {
+    let t = groupInto(base(), 1, 3);
+    t = swapPanes(t, 3, 2);
+    expect(panes(t)).toEqual([2, 3]);
+    expect(leafOf(t, 1)?.stack).toEqual([1, 3]);
+    t = movePane(t, 3, 0);
+    expect(panes(t)).toEqual([3, 2]);
+    expect(allPanes(flatten(t))).toEqual([1, 3, 2]);
+  });
+});
+
+describe("dispositions", () => {
+  const four = () => splitPane(splitPane(splitPane(leaf(1), 1, 2, "column"), 2, 3, "row"), 3, 4, "column");
+
+  it("dwindle garde l'arbre", () => {
+    const t = four();
+    expect(arranged(t, "dwindle")).toBe(t);
+  });
+
+  it("master : une grande à gauche, les autres empilées", () => {
+    const t = arranged(four(), "master", 0.6);
+    expect(panes(t)).toEqual([1, 2, 3, 4]);
+    expect(t.type === "split" && t.dir).toBe("row");
+    expect(t.type === "split" && t.ratio).toBe(0.6);
+    expect(t.type === "split" && t.b.type === "split" && t.b.dir).toBe("column");
+  });
+
+  it("columns : colonnes de tailles égales", () => {
+    const t = arranged(four(), "columns");
+    expect(panes(t)).toEqual([1, 2, 3, 4]);
+    expect(t.type === "split" && t.ratio).toBeCloseTo(0.25);
+    expect(arranged(leaf(7), "columns")).toEqual(leaf(7));
+  });
+});
+
+import { toGrid } from "../src/layout";
+
+describe("arbre → grille", () => {
+  it("quatre fenêtres égales dans le coin en haut à droite", () => {
+    // gauche | droite ; droite = (2×2) au-dessus d'une horloge
+    let t = splitPane(leaf(1), 1, 2, "row");
+    t = splitPane(t, 2, 3, "column"); // 2 en haut, 3 en bas
+    t = splitPane(t, 2, 4, "row");
+    t = splitPane(t, 2, 5, "column");
+    t = splitPane(t, 4, 6, "column");
+    const g = toGrid(t, (p) => `p${p}`);
+    expect(g.grid).toEqual(["p1 p2 p4", "p1 p5 p6", "p1 p3 p3"]);
+    expect(g.columns).toEqual([50, 25, 25]);
+    expect(g.rows).toEqual([25, 25, 50]);
+  });
+});

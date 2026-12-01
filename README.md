@@ -116,12 +116,19 @@ Windows et Linux et publie l'exécutable et les installateurs en artefacts.
 | ✅ | Barre d'état | profil, dossier, code de sortie, taille, pid, thème, erreurs de config |
 | ✅ | Dossier courant / code de sortie | automatique dans PowerShell ; une ligne pour zsh, bash, fish — [intégration](docs/shell-integration.md) |
 | 🟡 | Réorganisation | onglets au clavier, panneaux par échange ; pas encore de glisser-déposer |
+| ✅ | Dispositions et groupes | dwindle / master / colonnes (Alt+A), groupes à onglets (Alt+G), dispositions nommées dans `layouts.toml` (Alt+L), fenêtre spéciale (Alt+²), envoi à toutes les fenêtres (Alt+Shift+B), animations d'ouverture et de changement d'espace |
+| ✅ | Blocs de commandes | barre verte/rouge par commande, Ctrl+↑/↓ pour naviguer, copier la sortie (Ctrl+Shift+O), notification quand une longue commande finit hors de vue |
+| ✅ | Liens et chemins | Ctrl+clic : URL dans le navigateur, `fichier:ligne:col` dans l'éditeur ; liens OSC 8 |
+| ✅ | Mode copie au clavier | Ctrl+Shift+Espace, déplacements façon vi |
+| ✅ | Images dans le terminal | Sixel et protocole iTerm (addon image de xterm.js) |
+| ✅ | Démarrage | avec Windows, sur l'écran choisi, fenêtré (taille, place) / agrandi / plein écran ; disposition ouverte au lancement : grille de fenêtres et commandes (aefetch, aematrix, aeclock…), plusieurs espaces ; éditeur visuel (couper, redimensionner, commandes, dossiers, profils) et capture des espaces actuels |
+| ✅ | Fond d'écran | image derrière les fenêtres (flou, assombrissement) et thème généré depuis ses couleurs |
 | ⬜ | Barre latérale | (explorateur, sessions, favoris, historique) |
 
 ### Phase 3 — Personnalisation
 | | Fonctionnalité | Notes |
 |---|---|---|
-| ✅ | Configuration TOML | 6 fichiers, commentés, [référence](docs/configuration.md) |
+| ✅ | Configuration TOML | 8 fichiers, commentés, [référence](docs/configuration.md) |
 | ✅ | Validation | toutes les erreurs listées avec fichier/ligne/colonne |
 | ✅ | Rechargement à chaud | garde la dernière config valide en cas d'erreur |
 | ✅ | Sauvegardes | avant toute modification par Aether (`backups/`) |
@@ -135,8 +142,8 @@ Windows et Linux et publie l'exécutable et les installateurs en artefacts.
 | ✅ | WSL | chaque distribution installée devient un profil (Ubuntu, Debian, Arch…) |
 | ✅ | Git Bash | détecté |
 | ✅ | Bash, Zsh, Fish | via WSL/Git Bash ou profil perso ; `aether-prompt init <shell>` |
-| 🟡 | SSH | via un profil `ssh.exe` ; pas de gestionnaire SSH dédié |
-| 🟡 | Plugins | fournis : `aefetch`, `aecolors`, `aeclock`, `aesys`, `aegit`, `aepeek`, `aehelp` ; dans le shell : `aejump`, `aefind`, `aesuggest`, `aefiles` ([docs/plugins.md](docs/plugins.md)) ; plugins tiers avec permissions : non commencé |
+| ✅ | SSH | un profil par hôte de `~/.ssh/config`, reconnexion automatique |
+| 🟡 | Plugins | fournis : `aefetch`, `aecolors`, `aeclock`, `aesys`, `aegit`, `aepeek`, `aehelp`, `aeproc`, `aenote`, `aematrix` ; dans le shell : `aejump`, `aefind`, `aesuggest`, `aefiles`, `aehist`, `aenote` ([docs/plugins.md](docs/plugins.md)) ; plugins tiers avec permissions : non commencé |
 | 🟡 | Git, monitoring | branche git dans le prompt ; `aesys` en commande ; pas encore dans la barre d'état |
 
 ### Phase 5 — Qualité
@@ -144,7 +151,7 @@ Windows et Linux et publie l'exécutable et les installateurs en artefacts.
 |---|---|---|
 | 🟡 | Tests | 59 tests Rust + 22 tests TypeScript ; pas encore de tests de bout en bout automatisés |
 | 🟡 | Installateur | NSIS et MSI générés par `tauri build`, mais sans les commandes (`aethemes`, `aefetch`…) ; menu contextuel « Ouvrir dans Aether » non fait |
-| ⬜ | Sessions persistantes (restauration après redémarrage) | |
+| ✅ | Sessions persistantes (restauration après redémarrage) | espaces, fenêtres, groupes, dispositions, dossiers (`[session] restore`) ; pas le contenu des terminaux |
 | ⬜ | Accessibilité poussée (lecteur d'écran) | navigation clavier complète, focus visibles |
 
 ## Structure

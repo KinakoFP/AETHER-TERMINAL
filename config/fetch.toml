@@ -1,0 +1,48 @@
+# aefetch : informations système façon neofetch / fastfetch.
+# Le plus simple : `aefetch --config` dans un terminal Aether (aperçu en direct).
+# Pour l'afficher à l'ouverture de chaque shell : plugins.toml › [startup] fetch = true
+# (ou « Démarrage » dans aefetch --config).
+
+# Lignes affichées, dans l'ordre. Disponibles : title, rule, os, host, kernel,
+# uptime, shell, terminal, profile, theme, font, cpu, cpu_usage, memory, swap,
+# disk, disks, ip, locale, processes, date, time, palette, blank,
+# et "text:votre texte" pour une ligne libre.
+modules = ["title", "rule", "os", "kernel", "uptime", "shell", "terminal", "theme", "font", "cpu", "memory", "blank", "palette"]
+
+[layout]
+# Logo à gauche ("left"), à droite ("right"), au-dessus ("top"), ou "none".
+logo_position = "left"
+margin = 2          # marge à gauche
+gap = 2             # espace entre le logo et les infos
+padding = 1         # lignes vides au-dessus et en dessous
+align = "top"       # "top" ou "center" : alignement vertical
+key_width = 9       # largeur des noms (0 = automatique)
+separator = " "     # entre le nom et la valeur, ex. " : " ou " → "
+frame = "none"      # cadre autour des infos : none, rounded, sharp, double, heavy
+keys = "text"       # "text", "icons" ou "both"
+bars = true         # barres pour la mémoire, le swap et les disques
+title = "{user}@{host}"   # {user}, {host}, {os}, {shell}
+
+[logo]
+# aether, auto (selon le système), arch, windows, linux, apple, debian,
+# ubuntu, fedora, small, file (dessin ASCII), image, none.
+kind = "aether"
+file = ""           # kind = "file" : fichier texte contenant le dessin
+image = ""          # kind = "image" : png, jpg ou gif (affichée dans Aether)
+width = 28          # taille de l'image, en colonnes
+height = 12         # … et en lignes
+# "theme" (couleurs d'origine du logo), "accent", "gradient", "rainbow" ou "#rrggbb".
+color = "theme"
+
+[colors]
+# "" = couleur du thème, sinon #rrggbb.
+title = ""
+key = ""
+value = ""
+separator = ""
+palette = "blocks"  # blocks, circles, dots, line, none
+
+[labels]
+# Renommer une ligne, ex. :
+# os = "Système"
+# memory = "RAM"

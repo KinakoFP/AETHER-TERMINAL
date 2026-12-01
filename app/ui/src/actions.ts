@@ -75,6 +75,22 @@ export const ACTION_IDS = [
   "window.opacity.decrease",
   "studio.open",
   "config.errors",
+  "scratchpad.toggle",
+  "layout.cycle",
+  "layout.menu",
+  "group.toggle",
+  "group.next",
+  "group.prev",
+  "pane.broadcast.toggle",
+  "block.prev",
+  "block.next",
+  "block.copy.output",
+  "block.select.output",
+  "copy.mode",
+  "wallpaper.pick",
+  "wallpaper.theme",
+  "layout.save",
+  "layout.editor",
 ] as const;
 
 export type ActionId = (typeof ACTION_IDS)[number];

@@ -85,3 +85,23 @@
 "f11" = "window.toggle-fullscreen"
 # Agrandir / remettre en petit la fenêtre d'Aether (aussi en bureau en tuiles).
 "alt+m" = "window.toggle-maximize"
+
+# Fenêtre spéciale (façon « special workspace » de Hyprland) : un terminal
+# par-dessus tout, qui se cache aussitôt. Touche ² en AZERTY, ` en QWERTY.
+"alt+`" = "scratchpad.toggle"
+# Disposition de l'espace : dwindle → master → colonnes.
+"alt+a" = "layout.cycle"
+# Dispositions nommées de layouts.toml.
+"alt+l" = "layout.menu"
+# Groupes à onglets (plusieurs fenêtres dans la même case).
+"alt+g" = "group.toggle"
+"alt+w" = "group.next"
+"alt+shift+w" = "group.prev"
+# Taper dans toutes les fenêtres de l'espace en même temps.
+"alt+shift+b" = "pane.broadcast.toggle"
+# Blocs de commandes : sauter d'une commande à l'autre, copier la sortie.
+"ctrl+up" = "block.prev"
+"ctrl+down" = "block.next"
+"ctrl+shift+o" = "block.copy.output"
+# Mode copie au clavier (hjkl, v, y, Échap).
+"ctrl+shift+space" = "copy.mode"

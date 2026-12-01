@@ -6,30 +6,51 @@ import type { ActionId } from "./actions";
 import * as ipc from "./ipc";
 import { KeyMap, prettyChord } from "./keys";
 import {
+  allPanes,
+  arranged,
   clampRatio,
   cascade,
   cycle,
+  flatten,
+  groupInto,
   leaf,
+  leafOf,
+  mapIds,
   moveItem,
   movePane,
   neighbor,
   panes as paneOrder,
   removePane,
+  sanitize,
+  showInStack,
+  toGrid,
   splitPane,
   swapPanes,
+  ungroup,
+  type Arrangement,
   type Dir,
   type Direction,
   type LayoutNode,
   type Rect,
 } from "./layout";
+import { formatDuration, type Block, type Finished } from "./blocks";
+import { slug } from "./gridedit";
+import { themeFromImage } from "./wallpaper";
 import { LookPanel } from "./look";
 import { Palette, type PaletteItem } from "./palette";
 import { TerminalPane, type PaneHost } from "./pane";
 import { SearchBar } from "./search";
 import { Studio } from "./studio";
 import { applyAppearance, effectiveEffect, effectiveOpacity, isTiling } from "./theme";
-import type { Config, ConfigError, StatePayload, Theme } from "./types";
-import { confirmDialog, h, infoDialog, popupMenu, toast } from "./ui";
+import type { CellDef, Config, ConfigError, GridNode, LayoutDef, MonitorInfo, Profile, StatePayload, Theme, WorkspaceDef } from "./types";
+import { confirmDialog, formDialog, h, infoDialog, popupMenu, toast } from "./ui";
+
+/** Nombre de cases d'un arbre de grille. */
+function countCells(n: GridNode): number {
+  return n.type === "cell" ? 1 : countCells(n.a) + countCells(n.b);
+}
+
+
 
 interface Tab {
   id: number;
@@ -49,13 +70,41 @@ interface Tab {
   free: boolean;
   /** Position avant « plein onglet » (double-clic sur l'en-tête en mode libre). */
   restore: Map<number, Rect>;
+  /** Disposition de l'espace (Alt+A pour changer). */
+  arrangement: Arrangement;
+  /** Part de la grande fenêtre en disposition « master ». */
+  masterRatio: number;
+  /** Ce qui est tapé dans une fenêtre part dans toutes (Alt+Shift+B). */
+  broadcast: boolean;
   view: HTMLDivElement;
 }
 
-/** Fenêtre rangée dans le groupe (et non détachée seule). */
+/** Fenêtre rangée dans le groupe (et non détachée seule), même cachée dans des onglets. */
 function inTree(tab: Tab, id: number): boolean {
-  return paneOrder(tab.root).includes(id);
+  return allPanes(tab.root).includes(id);
 }
+
+/** Session enregistrée (session.json) : disposition et dossiers, pas le contenu. */
+interface SavedPane {
+  profile: string | null;
+  cwd: string | null;
+}
+interface SavedTab {
+  root: LayoutNode;
+  panes: Record<string, SavedPane>;
+  active: number;
+  floating: [number, Rect][];
+  free: boolean;
+  arrangement: Arrangement;
+  masterRatio: number;
+}
+interface SavedSession {
+  version: 1;
+  active: number;
+  tabs: SavedTab[];
+}
+
+const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
 
 let floatZ = 10;
 
@@ -72,6 +121,16 @@ export class App implements PaneHost {
   private studio = new Studio(this);
   private look = new LookPanel(this);
   private pendingExits = new Map<number, number | null>();
+  /** Fenêtre spéciale (Alt+²) : un espace à part, par-dessus les autres. */
+  private scratch: Tab | null = null;
+  private scratchShown = false;
+  private scratchBox = h("div", { class: "scratchpad", "aria-hidden": "true" });
+  private wallpaperEl = h("div", { id: "wallpaper", "aria-hidden": "true" });
+  private wallpaperKey = "";
+  private wallpaperUrl: string | null = null;
+  private saveTimer: number | undefined;
+  /** Faux tant que la session n'est pas restaurée (rien à enregistrer avant). */
+  private sessionReady = false;
   private errors: ConfigError[] = [];
   private win = getCurrentWindow();
 
@@ -86,6 +145,8 @@ export class App implements PaneHost {
   // ---------------------------------------------------------- démarrage
 
   async init(): Promise<void> {
+    document.body.prepend(this.wallpaperEl);
+    document.body.append(this.scratchBox);
     this.state = await ipc.getState();
     this.errors = this.state.errors;
     this.applyState();
@@ -124,6 +185,7 @@ export class App implements PaneHost {
     document.addEventListener("aether:overlay-closed", () => this.activePane()?.focus());
 
     await this.win.onCloseRequested(async (event) => {
+      await this.saveSession();
       const live = this.allPanes().filter((p) => p.alive).length;
       if (live > 0 && this.config().main.general.confirm_close) {
         event.preventDefault();
@@ -131,6 +193,8 @@ export class App implements PaneHost {
         if (ok) await this.win.destroy();
       }
     });
+    // Le dossier de chaque fenêtre change souvent : on enregistre aussi en partant.
+    window.addEventListener("beforeunload", () => void this.saveSession());
 
     window.addEventListener("resize", () => this.allPanes().forEach((p) => p.queueFit()));
 
@@ -149,7 +213,24 @@ export class App implements PaneHost {
     if (this.errors.length) {
       toast("Configuration invalide : valeurs par défaut utilisées. Voir la barre d'état.", "error", 6000);
     }
-    await this.newTab(null);
+    // Démarrage : la disposition choisie (main.toml › [startup] layout), sinon la session.
+    const st = this.config().main.startup;
+    const boot = !st.only_at_boot || this.state.launched_at_boot;
+    const startLayout = boot && st.layout ? this.config().layouts.find((l) => l.id === st.layout) : undefined;
+    let opened = false;
+    if (startLayout) {
+      try {
+        await this.openLayout(startLayout, true);
+        opened = this.tabs.length > 0;
+      } catch (e) {
+        toast(`Disposition de démarrage « ${st.layout} » : ${e}`, "error", 6000);
+      }
+    }
+    if (!opened) {
+      const restored = this.config().main.session.restore && (await this.restoreSession());
+      if (!restored) await this.newTab(null);
+    }
+    this.sessionReady = true;
   }
 
   private micaWarned = false;
@@ -167,10 +248,82 @@ export class App implements PaneHost {
     const tiling = isTiling(cfg);
     this.statusbar.hidden = tiling || !cfg.main.statusbar.enabled;
     this.applyTopbar();
-    for (const p of this.allPanes()) p.applyConfig(cfg);
+    for (const p of this.allPanes()) {
+      p.applyConfig(cfg);
+      p.recolorBlocks();
+    }
+    const anim = cfg.animations;
+    document.body.dataset.animWin = anim.enabled ? anim.windows : "none";
+    document.body.dataset.animWs = anim.enabled ? anim.workspaces : "none";
+    void this.applyWallpaper();
     this.renderTabs();
     this.renderStatus();
     this.look?.refresh();
+  }
+
+  // ------------------------------------------------------- fond d'écran
+
+  /** Image de fond de appearance.toml, derrière les fenêtres. */
+  private async applyWallpaper(): Promise<void> {
+    const bg = this.config().appearance.background;
+    const el = this.wallpaperEl;
+    el.style.setProperty("--wp-blur", `${bg.blur}px`);
+    el.style.setProperty("--wp-dim", String(bg.dim));
+    el.dataset.fit = bg.fit;
+    if (bg.image === this.wallpaperKey) return;
+    this.wallpaperKey = bg.image;
+    if (this.wallpaperUrl) URL.revokeObjectURL(this.wallpaperUrl);
+    this.wallpaperUrl = null;
+    el.style.removeProperty("--wp-image");
+    el.classList.remove("on");
+    document.documentElement.classList.remove("has-wallpaper");
+    if (!bg.image) return;
+    try {
+      const bytes = await ipc.wallpaper();
+      if (!bytes.length || this.wallpaperKey !== bg.image) return;
+      this.wallpaperUrl = URL.createObjectURL(new Blob([bytes as BlobPart]));
+      el.style.setProperty("--wp-image", `url("${this.wallpaperUrl}")`);
+      el.classList.add("on");
+      document.documentElement.classList.add("has-wallpaper");
+    } catch (e) {
+      toast(`Image de fond : ${e}`, "error", 5000);
+    }
+  }
+
+  async pickWallpaper(): Promise<void> {
+    try {
+      const p = await ipc.pickWallpaper();
+      if (p) toast("Image de fond appliquée. Ctrl+Shift+A › Fond d'écran pour le flou ou un thème assorti.", "success", 3500);
+    } catch (e) {
+      toast(String(e), "error", 5000);
+    }
+  }
+
+  /** Crée (ou met à jour) le thème « Fond d'écran » aux couleurs de l'image, et l'applique. */
+  async themeFromWallpaper(): Promise<void> {
+    if (!this.wallpaperUrl) {
+      toast("Choisissez d'abord une image de fond (Ctrl+Shift+A › Fond d'écran).", "info", 3000);
+      return;
+    }
+    const img = new Image();
+    img.src = this.wallpaperUrl;
+    await img.decode();
+    const size = 96;
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1, size / Math.max(img.naturalWidth, img.naturalHeight));
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const theme = themeFromImage(pixels, this.theme);
+    try {
+      await ipc.saveTheme(theme, true);
+      toast("Thème « Fond d'écran » créé et appliqué (themes/custom/fond-ecran.toml).", "success", 3500);
+    } catch (e) {
+      toast(String(e), "error", 5000);
+    }
   }
 
   // ------------------------------------------------------------ PaneHost
@@ -207,7 +360,8 @@ export class App implements PaneHost {
     }
     const tab = this.tabOf(pane);
     if (tab) this.updateHeaders(tab);
-    if (tab && tab === this.tabs[this.activeTab]) {
+    this.scheduleSave();
+    if (tab && tab === this.cur()) {
       this.renderTabs();
       if (tab.active === pane.id) this.renderStatus();
     } else {
@@ -232,6 +386,48 @@ export class App implements PaneHost {
       .catch(() => toast("Presse-papiers vide ou illisible", "info", 1500));
   }
 
+  notice(text: string, kind: "info" | "error" | "success" = "info"): void {
+    toast(text, kind, kind === "error" ? 5000 : kind === "success" ? 3000 : 1800);
+  }
+
+  openSearch(pane: TerminalPane): void {
+    this.searchBar.toggle(pane, this.config().appearance.accent || this.theme.ui.accent);
+  }
+
+  /** Envoi à toutes les fenêtres de l'espace (Alt+Shift+B). */
+  onTyped(pane: TerminalPane, data: string): void {
+    const tab = this.tabOf(pane);
+    if (!tab?.broadcast) return;
+    for (const p of tab.panes.values()) if (p !== pane && p.alive) p.send(data);
+  }
+
+  /** Longue commande finie hors de vue : notification (ou message si Aether est devant). */
+  onCommandDone(pane: TerminalPane, done: Finished): void {
+    const n = this.config().main.notifications;
+    if (n.long_command <= 0 || done.durationMs < n.long_command * 1000) return;
+    const tab = this.tabOf(pane);
+    const seen = document.hasFocus() && tab === this.cur() && tab?.active === pane.id;
+    if (seen) return;
+    const ok = done.code == null || done.code === 0;
+    const what = done.command || "La commande";
+    const title = `${ok ? "✓" : "✗"} ${what.length > 60 ? `${what.slice(0, 59)}…` : what}`;
+    const where = tab === this.scratch ? "fenêtre spéciale" : `espace ${this.tabs.indexOf(tab!) + 1}`;
+    const body = `${ok ? "Terminée" : `Échec (code ${done.code})`} en ${formatDuration(done.durationMs)} · ${where}${pane.cwd ? ` · ${pane.cwd}` : ""}`;
+    if (!document.hasFocus()) ipc.notify(title, body).catch(() => {});
+    else if (n.when_focused) toast(`${title} — ${body}`, ok ? "success" : "error", 6000);
+  }
+
+  /** Clic sur la barre d'un bloc de commande dans la marge. */
+  onBlockMenu(pane: TerminalPane, b: Block, e: MouseEvent): void {
+    const items = [
+      { label: "Copier la sortie", run: () => this.copy(pane.blocks.output(b)) },
+      { label: "Copier la commande", run: () => this.copy(b.command) },
+      { label: "Sélectionner la sortie", run: () => pane.blocks.selectOutput(b) },
+    ];
+    if (b.command) items.push({ label: `Relancer « ${b.command.length > 30 ? `${b.command.slice(0, 29)}…` : b.command} »`, run: () => pane.send(`${b.command}\r`) });
+    popupMenu({ x: e.clientX, y: e.clientY }, items);
+  }
+
   /** Clic droit sur l'en-tête (il n'y a pas de barre en bureau en tuiles). */
   onHeaderMenu(pane: TerminalPane, e: MouseEvent): void {
     const tab = this.tabOf(pane);
@@ -249,6 +445,12 @@ export class App implements PaneHost {
     ];
     if (!tab.free) items.push({ label: loose ? "Remettre dans le groupe" : "Détacher celle-ci seulement", hint: chord("pane.float.one"), run: () => this.run("pane.float.one") });
     if (!tab.free) items.push({ label: "Zoom", hint: chord("pane.zoom"), run: () => this.onHeaderZoom(pane) });
+    if (!tab.free && inTree(tab, pane.id)) {
+      const grouped = !!leafOf(tab.root, pane.id)?.stack;
+      if (grouped) items.push({ label: "Sortir du groupe à onglets", hint: chord("group.toggle"), run: () => this.toggleGroup() });
+      else if (paneOrder(tab.root).length > 1) items.push({ label: "Grouper en onglets avec la suivante", hint: chord("group.toggle"), run: () => this.toggleGroup() });
+    }
+    items.push({ label: tab.broadcast ? "Arrêter l'envoi à toutes les fenêtres" : "Taper dans toutes les fenêtres", hint: chord("pane.broadcast.toggle"), run: () => this.toggleBroadcast() });
     if (tab.free) items.push({ label: "Remplir l'onglet / revenir", run: () => this.onHeaderZoom(pane) });
     if (pos >= 0 && order.length > 1) {
       if (pos > 0) items.push({ label: "Mettre en première position", hint: chord("pane.moveto.1"), run: () => this.movePaneTo(tab, pane.id, 0) });
@@ -344,11 +546,19 @@ export class App implements PaneHost {
       pane.el.classList.remove("dragging");
       document.body.classList.remove("dragging-window");
     };
-    const up = () => {
+    let shiftDrop = false;
+    const up = (ev: MouseEvent) => {
+      shiftDrop = ev.shiftKey;
       stop();
       const t = target;
       setTarget(null);
-      if (moving && t) {
+      if (moving && t && shiftDrop) {
+        // Maj en lâchant : la fenêtre rejoint le groupe à onglets de la cible.
+        tab.floating.delete(pane.id);
+        tab.root = groupInto(before ?? tab.root, t.id, pane.id);
+        tab.active = pane.id;
+        this.renderLayout(tab);
+      } else if (moving && t) {
         if (before) {
           // Elle prend la position de la fenêtre visée (1 → 5, etc.).
           tab.floating.delete(pane.id);
@@ -418,7 +628,7 @@ export class App implements PaneHost {
 
   /** Détache (ou regroupe) seulement la fenêtre active. */
   private floatOne(): void {
-    const tab = this.tabs[this.activeTab];
+    const tab = this.cur();
     const pane = this.activePane();
     if (!tab || !pane) return;
     if (tab.free) {
@@ -446,7 +656,7 @@ export class App implements PaneHost {
    * regroupe dans l'ordre (que l'on change avec Alt+Shift+1…9).
    */
   private toggleFree(): void {
-    const tab = this.tabs[this.activeTab];
+    const tab = this.cur();
     if (!tab) return;
     if (tab.free) {
       tab.free = false;
@@ -456,8 +666,9 @@ export class App implements PaneHost {
       tab.panes.get(tab.active)?.focus();
       return;
     }
-    if (tab.zoomed != null) {
+    if (tab.zoomed != null || allPanes(tab.root).length !== paneOrder(tab.root).length) {
       tab.zoomed = null;
+      tab.root = flatten(tab.root);
       this.renderLayout(tab);
     }
     const view = tab.view.getBoundingClientRect();
@@ -503,7 +714,7 @@ export class App implements PaneHost {
   }
 
   private moveActiveTo(n: number): void {
-    const tab = this.tabs[this.activeTab];
+    const tab = this.cur();
     if (tab) this.movePaneTo(tab, tab.active, n - 1);
   }
 
@@ -515,7 +726,22 @@ export class App implements PaneHost {
     return (parts.length > 2 ? "…/" : "") + parts.slice(-2).join("/");
   }
 
+  private stackLabel(p: TerminalPane, i: number): string {
+    return `${i + 1}  ${p.title && p.title !== p.profile?.name ? p.title : this.headTitle(p)}`;
+  }
+
   private updateHeaders(tab: Tab): void {
+    // Onglets des groupes : titre et dossier changent pendant que le shell travaille.
+    for (const b of tab.view.querySelectorAll<HTMLElement>(".stack-tab")) {
+      const p = tab.panes.get(Number(b.dataset.pane));
+      const stack = p ? leafOf(tab.root, p.id)?.stack : null;
+      if (!p || !stack) continue;
+      const label = this.stackLabel(p, stack.indexOf(p.id));
+      const span = b.querySelector(".st-title");
+      if (span && span.textContent !== label) span.textContent = label;
+      b.title = `${p.displayTitle}${p.cwd ? ` — ${p.cwd}` : ""} · clic du milieu : fermer`;
+      b.classList.toggle("exited", p.exited);
+    }
     const tiled = paneOrder(tab.root);
     for (const p of tab.panes.values()) {
       const i = tiled.indexOf(p.id);
@@ -595,7 +821,7 @@ export class App implements PaneHost {
     "pane.focus.up": () => this.focusDirection("up"),
     "pane.focus.down": () => this.focusDirection("down"),
     "pane.focus.last": () => {
-      const tab = this.tabs[this.activeTab];
+      const tab = this.cur();
       if (tab?.last != null && tab.panes.has(tab.last)) this.focusPane(tab, tab.last);
     },
     "pane.focus.1": () => this.focusNumber(1),
@@ -609,7 +835,7 @@ export class App implements PaneHost {
     "pane.focus.9": () => this.focusNumber(9),
     "pane.switcher": () => this.showSwitcher(),
     "pane.zoom": () => {
-      const tab = this.tabs[this.activeTab];
+      const tab = this.cur();
       if (!tab || tab.panes.size < 2) return;
       if (tab.free) {
         const p = tab.panes.get(tab.active);
@@ -662,6 +888,38 @@ export class App implements PaneHost {
     "window.opacity.decrease": () => this.stepOpacity(-0.05),
     "studio.open": () => this.studio.show(),
     "config.errors": () => this.showErrors(),
+    "scratchpad.toggle": () => this.toggleScratch(),
+    "layout.cycle": () => this.cycleArrangement(),
+    "layout.menu": () => this.showLayouts(),
+    "group.toggle": () => this.toggleGroup(),
+    "group.next": () => this.stepGroup(1),
+    "group.prev": () => this.stepGroup(-1),
+    "pane.broadcast.toggle": () => this.toggleBroadcast(),
+    "block.prev": () => {
+      const p = this.activePane();
+      if (p && !p.blocks.jump(-1)) toast("Pas de commande plus haut (il faut l'intégration du shell).", "info", 1800);
+    },
+    "block.next": () => {
+      this.activePane()?.blocks.jump(1);
+    },
+    "block.copy.output": () => {
+      const p = this.activePane();
+      const b = p?.blocks.last;
+      if (!p || !b) return toast("Aucune commande terminée dans cette fenêtre.", "info", 1800);
+      const out = p.blocks.output(b);
+      this.copy(out);
+      toast(out ? `Sortie de « ${b.command || "la commande"} » copiée (${out.split("\n").length} ligne${out.includes("\n") ? "s" : ""})` : "La commande n'a rien affiché.", "success", 2000);
+    },
+    "block.select.output": () => {
+      const p = this.activePane();
+      const b = p?.blocks.last;
+      if (p && b) p.blocks.selectOutput(b);
+    },
+    "copy.mode": () => this.activePane()?.enterCopyMode(),
+    "wallpaper.pick": () => this.pickWallpaper(),
+    "layout.save": () => this.saveLayoutDialog(),
+    "layout.editor": () => this.look.show("layouts"),
+    "wallpaper.theme": () => this.themeFromWallpaper(),
   };
 
   run(action: ActionId): void {
@@ -672,12 +930,40 @@ export class App implements PaneHost {
 
   // -------------------------------------------------------------- onglets
 
+  /** Espace affiché : la fenêtre spéciale si elle est ouverte, sinon l'onglet actif. */
+  private cur(): Tab | undefined {
+    return this.scratchShown && this.scratch ? this.scratch : this.tabs[this.activeTab];
+  }
+
+  private allTabs(): Tab[] {
+    return this.scratch ? [...this.tabs, this.scratch] : this.tabs;
+  }
+
   private allPanes(): TerminalPane[] {
-    return this.tabs.flatMap((t) => [...t.panes.values()]);
+    return this.allTabs().flatMap((t) => [...t.panes.values()]);
   }
 
   private tabOf(pane: TerminalPane): Tab | undefined {
-    return this.tabs.find((t) => t.panes.has(pane.id));
+    return this.allTabs().find((t) => t.panes.has(pane.id));
+  }
+
+  private makeTab(root: LayoutNode, panes: TerminalPane[], active: number): Tab {
+    const look = this.config().appearance.tiling;
+    return {
+      id: nextTabId++,
+      root,
+      panes: new Map(panes.map((p) => [p.id, p])),
+      active,
+      last: null,
+      zoomed: null,
+      floating: new Map(),
+      free: false,
+      restore: new Map(),
+      arrangement: look.layout,
+      masterRatio: look.master_ratio,
+      broadcast: false,
+      view: h("div", { class: "tab-view" }),
+    };
   }
 
   private findPaneBySession(id: number): TerminalPane | undefined {
@@ -685,24 +971,14 @@ export class App implements PaneHost {
   }
 
   private activePane(): TerminalPane | undefined {
-    const t = this.tabs[this.activeTab];
+    const t = this.cur();
     return t?.panes.get(t.active);
   }
 
   async newTab(profileId: string | null, cwd: string | null = null): Promise<void> {
+    this.hideScratch();
     const pane = new TerminalPane(this, profileId, cwd);
-    const tab: Tab = {
-      id: nextTabId++,
-      root: leaf(pane.id),
-      panes: new Map([[pane.id, pane]]),
-      active: pane.id,
-      last: null,
-      zoomed: null,
-      floating: new Map(),
-      free: false,
-      restore: new Map(),
-      view: h("div", { class: "tab-view" }),
-    };
+    const tab = this.makeTab(leaf(pane.id), [pane], pane.id);
     this.tabs.push(tab);
     this.workspace.append(tab.view);
     this.selectTab(this.tabs.length - 1);
@@ -713,9 +989,19 @@ export class App implements PaneHost {
 
   selectTab(index: number): void {
     if (index < 0 || index >= this.tabs.length) return;
+    this.hideScratch(false);
     this.searchBar.close();
+    const from = this.activeTab;
     this.activeTab = index;
     this.tabs.forEach((t, i) => t.view.classList.toggle("active", i === index));
+    // Changement d'espace : glisse depuis la droite (espace suivant) ou la gauche.
+    const view = this.tabs[index].view;
+    view.classList.remove("ws-from-left", "ws-from-right");
+    if (from >= 0 && from !== index && from < this.tabs.length) {
+      void view.offsetWidth;
+      view.classList.add(index > from ? "ws-from-right" : "ws-from-left");
+    }
+    this.scheduleSave();
     const tab = this.tabs[index];
     for (const p of tab.panes.values()) p.queueFit();
     this.renderTabs();
@@ -752,16 +1038,18 @@ export class App implements PaneHost {
     tab.view.remove();
     this.tabs.splice(index, 1);
     if (this.tabs.length === 0) {
+      await this.saveSession();
       await this.win.destroy();
       return;
     }
+    this.activeTab = -1;
     this.selectTab(Math.min(index, this.tabs.length - 1));
   }
 
   // ------------------------------------------------------------- panneaux
 
   private async split(dir: Dir, profileId: string | null = null): Promise<void> {
-    const tab = this.tabs[this.activeTab];
+    const tab = this.cur();
     const current = this.activePane();
     if (!tab || !current) return;
     // Le nouveau panneau reprend le profil et, si connu, le dossier courant.
@@ -785,9 +1073,26 @@ export class App implements PaneHost {
     pane.focus();
   }
 
+  /** Animation de fermeture (fenêtres), puis on continue. */
+  private async animateOut(pane: TerminalPane): Promise<void> {
+    const a = this.config().animations;
+    if (!a.enabled || a.windows === "none" || a.duration_ms === 0) return;
+    pane.el.classList.remove("anim-in");
+    pane.el.classList.add("anim-out");
+    await sleep(Math.min(400, a.duration_ms));
+  }
+
   async closePane(pane: TerminalPane, alreadyExited: boolean): Promise<void> {
     const tab = this.tabOf(pane);
     if (!tab) return;
+    if (tab === this.scratch && tab.panes.size === 1) {
+      pane.dispose();
+      tab.view.remove();
+      this.scratch = null;
+      this.hideScratch();
+      return;
+    }
+    if (tab.panes.size > 1) await this.animateOut(pane);
     if (tab.panes.size === 1) {
       if (alreadyExited) {
         // Dernier panneau d'un onglet dont le shell est terminé : on ferme sans confirmer.
@@ -829,7 +1134,7 @@ export class App implements PaneHost {
   }
 
   private focusCycle(step: 1 | -1): void {
-    const tab = this.tabs[this.activeTab];
+    const tab = this.cur();
     if (!tab) return;
     this.focusPane(tab, cycle(tab.root, tab.active, step));
   }
@@ -837,6 +1142,15 @@ export class App implements PaneHost {
   /** Donne le focus à un panneau de l'onglet (et quitte le zoom s'il en cache un autre). */
   private focusPane(tab: Tab, id: number): void {
     if (!tab.panes.has(id)) return;
+    // Onglet caché d'un groupe : on l'affiche.
+    if (!tab.floating.has(id) && !paneOrder(tab.root).includes(id) && inTree(tab, id)) {
+      tab.root = showInStack(tab.root, id);
+      tab.last = tab.active;
+      tab.active = id;
+      this.renderLayout(tab);
+      tab.panes.get(id)?.focus();
+      return;
+    }
     if (id !== tab.active) {
       tab.last = tab.active;
       tab.active = id;
@@ -853,7 +1167,7 @@ export class App implements PaneHost {
   }
 
   private focusDirection(dir: Direction): void {
-    const tab = this.tabs[this.activeTab];
+    const tab = this.cur();
     if (!tab || tab.panes.size < 2) return;
     if (tab.zoomed != null) {
       // En zoom, les autres panneaux sont cachés : on les remet pour mesurer.
@@ -870,14 +1184,14 @@ export class App implements PaneHost {
   }
 
   private focusNumber(n: number): void {
-    const tab = this.tabs[this.activeTab];
+    const tab = this.cur();
     if (!tab) return;
     const id = paneOrder(tab.root)[n - 1];
     if (id != null) this.focusPane(tab, id);
   }
 
   private closeOthers(): void {
-    const tab = this.tabs[this.activeTab];
+    const tab = this.cur();
     if (!tab || tab.panes.size < 2) return;
     this.searchBar.close();
     for (const [id, p] of tab.panes) {
@@ -899,7 +1213,7 @@ export class App implements PaneHost {
   private showSwitcher(): void {
     const items: PaletteItem[] = [];
     this.tabs.forEach((tab, ti) => {
-      paneOrder(tab.root).forEach((id, pi) => {
+      [...new Set([...allPanes(tab.root), ...tab.floating.keys()])].forEach((id, pi) => {
         const p = tab.panes.get(id);
         if (!p) return;
         const here = ti === this.activeTab && id === tab.active;
@@ -919,7 +1233,7 @@ export class App implements PaneHost {
 
   /** Échange la fenêtre active avec la suivante (ou la précédente) : place et position. */
   private swapNext(step: 1 | -1): void {
-    const tab = this.tabs[this.activeTab];
+    const tab = this.cur();
     if (!tab || tab.panes.size < 2 || !inTree(tab, tab.active)) return;
     const other = cycle(tab.root, tab.active, step);
     if (other === tab.active) return;
@@ -945,7 +1259,9 @@ export class App implements PaneHost {
   }
 
   private renderLayout(tab: Tab): void {
+    const shown = arranged(tab.root, tab.arrangement, tab.masterRatio);
     const build = (node: LayoutNode): HTMLElement => {
+      if (node.type === "leaf" && node.stack) return this.buildStack(tab, node.pane, node.stack);
       if (node.type === "leaf") return tab.panes.get(node.pane)!.el;
       const a = h("div", { class: "split-child" }, build(node.a));
       const b = h("div", { class: "split-child" }, build(node.b));
@@ -968,12 +1284,16 @@ export class App implements PaneHost {
           document.removeEventListener("mousemove", move);
           document.removeEventListener("mouseup", up);
           document.body.classList.remove("resizing-col", "resizing-row");
+          // Disposition « master » : la part de la grande fenêtre est retenue.
+          if (node === shown && tab.arrangement === "master") tab.masterRatio = node.ratio;
+          this.scheduleSave();
         };
         document.addEventListener("mousemove", move);
         document.addEventListener("mouseup", up);
       };
       divider.ondblclick = () => {
-        node.ratio = 0.5;
+        node.ratio = node === shown && tab.arrangement === "master" ? this.config().appearance.tiling.master_ratio : 0.5;
+        if (node === shown && tab.arrangement === "master") tab.masterRatio = node.ratio;
         setFlex();
       };
       return container;
@@ -989,14 +1309,385 @@ export class App implements PaneHost {
     const floats = [...tab.floating.keys()].map((id) => tab.panes.get(id)!.el);
     if (tab.free) tab.view.replaceChildren(...floats);
     else if (tab.zoomed != null) tab.view.replaceChildren(tab.panes.get(tab.zoomed)!.el);
-    else tab.view.replaceChildren(build(tab.root), ...floats);
+    else tab.view.replaceChildren(build(shown), ...floats);
     tab.view.classList.toggle("free", tab.free);
+    tab.view.classList.toggle("broadcast", tab.broadcast);
+    tab.view.dataset.arrangement = tab.arrangement;
     tab.view.classList.toggle("single", tab.panes.size === 1 && !tab.free);
     tab.view.classList.toggle("zoomed", tab.zoomed != null);
     this.markActivePane(tab);
     for (const p of tab.panes.values()) p.queueFit();
     this.renderTabs();
     this.renderStatus();
+    this.scheduleSave();
+  }
+
+  /** Case contenant un groupe à onglets : une rangée d'onglets, puis la fenêtre affichée. */
+  private buildStack(tab: Tab, shown: number, members: number[]): HTMLElement {
+    const bar = h("div", { class: "stack-tabs", role: "tablist" });
+    members.forEach((id, i) => {
+      const p = tab.panes.get(id);
+      if (!p) return;
+      const btn = h(
+        "button",
+        { class: `stack-tab${id === shown ? " on" : ""}${p.exited ? " exited" : ""}`, role: "tab", type: "button", "data-pane": String(id), title: "clic du milieu : fermer" },
+        h("span", { class: "st-title" }, this.stackLabel(p, i)),
+      );
+      btn.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        if (e.button === 1) void this.closePane(p, false);
+      });
+      btn.addEventListener("click", () => this.focusPane(tab, id));
+      bar.append(btn);
+    });
+    return h("div", { class: "stack" }, bar, tab.panes.get(shown)!.el);
+  }
+
+  // ------------------------------------------------------- groupes, espaces
+
+  /** Alt+G : groupe la fenêtre avec la suivante (onglets), ou défait son groupe. */
+  private toggleGroup(): void {
+    const tab = this.cur();
+    if (!tab || tab.free || !inTree(tab, tab.active)) {
+      toast("Les groupes à onglets concernent les fenêtres rangées (pas détachées).", "info", 2200);
+      return;
+    }
+    if (leafOf(tab.root, tab.active)?.stack) {
+      tab.root = ungroup(tab.root, tab.active);
+    } else {
+      const order = paneOrder(tab.root);
+      if (order.length < 2) {
+        toast("Ouvrez une autre fenêtre (Alt+D) pour faire un groupe à onglets.", "info", 2200);
+        return;
+      }
+      const other = cycle(tab.root, tab.active, 1);
+      tab.root = showInStack(groupInto(tab.root, tab.active, other), tab.active);
+    }
+    tab.zoomed = null;
+    this.renderLayout(tab);
+    tab.panes.get(tab.active)?.focus();
+  }
+
+  /** Alt+W / Alt+Maj+W : onglet suivant / précédent du groupe. */
+  private stepGroup(step: 1 | -1): void {
+    const tab = this.cur();
+    const stack = tab ? leafOf(tab.root, tab.active)?.stack : null;
+    if (!tab || !stack) return;
+    const i = stack.indexOf(tab.active);
+    this.focusPane(tab, stack[(i + step + stack.length) % stack.length]);
+  }
+
+  private static ARRANGEMENTS: Arrangement[] = ["dwindle", "master", "columns"];
+  private static ARRANGEMENT_LABELS: Record<Arrangement, string> = { dwindle: "dwindle (arbre)", master: "master (grande + pile)", columns: "colonnes" };
+
+  /** Alt+A : disposition suivante pour cet espace. */
+  private cycleArrangement(): void {
+    const tab = this.cur();
+    if (!tab) return;
+    const list = App.ARRANGEMENTS;
+    tab.arrangement = list[(list.indexOf(tab.arrangement) + 1) % list.length];
+    if (tab.free) this.toggleFree();
+    this.renderLayout(tab);
+    tab.panes.get(tab.active)?.focus();
+    this.flashLabel(`disposition : ${App.ARRANGEMENT_LABELS[tab.arrangement]}`);
+  }
+
+  /** Étiquette brève au centre (comme le numéro d'espace). */
+  private flashLabel(text: string): void {
+    document.querySelector(".ws-flash")?.remove();
+    const el = h("div", { class: "ws-flash label", role: "status" }, text);
+    document.body.append(el);
+    window.setTimeout(() => el.remove(), 900);
+  }
+
+  private toggleBroadcast(): void {
+    const tab = this.cur();
+    if (!tab) return;
+    tab.broadcast = !tab.broadcast;
+    this.renderLayout(tab);
+    tab.panes.get(tab.active)?.focus();
+    toast(
+      tab.broadcast ? `Envoi à toutes les fenêtres de l'espace (${tab.panes.size}) : ce que vous tapez part partout. Alt+Maj+B pour arrêter.` : "Envoi à toutes les fenêtres arrêté.",
+      tab.broadcast ? "error" : "info",
+      tab.broadcast ? 4000 : 1800,
+    );
+  }
+
+  // ------------------------------------------------------ fenêtre spéciale
+
+  /** Alt+² : un terminal flottant par-dessus tout, qui se cache aussitôt. */
+  private async toggleScratch(): Promise<void> {
+    if (this.scratchShown) {
+      this.hideScratch();
+      return;
+    }
+    let created = false;
+    if (!this.scratch) {
+      const pane = new TerminalPane(this, null, this.activePane()?.cwd ?? null);
+      this.scratch = this.makeTab(leaf(pane.id), [pane], pane.id);
+      this.scratch.view.classList.add("active");
+      this.scratchBox.replaceChildren(this.scratch.view);
+      created = true;
+    }
+    this.scratchShown = true;
+    this.scratchBox.classList.add("show");
+    this.scratchBox.removeAttribute("aria-hidden");
+    this.renderLayout(this.scratch);
+    if (created) await this.scratch.panes.get(this.scratch.active)!.start();
+    this.scratch?.panes.get(this.scratch.active)?.focus();
+  }
+
+  private hideScratch(refocus = true): void {
+    if (!this.scratchShown) return;
+    this.scratchShown = false;
+    this.scratchBox.classList.remove("show");
+    this.scratchBox.setAttribute("aria-hidden", "true");
+    this.searchBar.close();
+    this.renderTabs();
+    this.renderStatus();
+    if (refocus) {
+      const t = this.tabs[this.activeTab];
+      t?.panes.get(t.active)?.focus();
+    }
+  }
+
+  // ------------------------------------------------- dispositions nommées
+
+  private showLayouts(): void {
+    const list = this.config().layouts;
+    if (!list.length) {
+      toast("Aucune disposition : ajoutez-en dans layouts.toml (Ctrl+, ouvre le dossier).", "info", 3500);
+      return;
+    }
+    this.palette.show(
+      list.map((l) => ({
+        group: "Disposition",
+        label: l.name || l.id,
+        hint: `${App.layoutSize(l)} fenêtre${App.layoutSize(l) > 1 ? "s" : ""}${l.workspace.length > 1 ? ` · ${l.workspace.length} espaces` : ""}${l.id === this.config().main.startup.layout ? " · au démarrage" : ""}`,
+        run: () => void this.openLayout(l),
+      })),
+      "Ouvrir une disposition…",
+    );
+  }
+
+  /** Nombre de fenêtres d'une disposition (tous espaces confondus). */
+  private static layoutSize(def: LayoutDef): number {
+    const one = (w: WorkspaceDef) => (w.tree ? countCells(w.tree) : Math.max(1, w.pane.length));
+    return def.workspace.length ? def.workspace.reduce((n, w) => n + one(w), 0) : one(def);
+  }
+
+  /**
+   * Ouvre une disposition nommée : un espace par [[layout.workspace]] (ou un
+   * seul), ses fenêtres selon la grille ou la liste, puis tape les commandes
+   * dès que chaque shell est prêt. `replace` : remplace tous les espaces
+   * ouverts (lancement d'Aether).
+   */
+  async openLayout(def: LayoutDef, replace = false): Promise<void> {
+    this.hideScratch(false);
+    if (replace) {
+      for (const t of this.tabs) {
+        for (const p of t.panes.values()) p.dispose();
+        t.view.remove();
+      }
+      this.tabs = [];
+      this.activeTab = -1;
+    }
+    const spaces = def.workspace.length ? def.workspace : [def];
+    const first = this.tabs.length;
+    const starts: Promise<void>[] = [];
+    for (const ws of spaces) {
+      const built = this.buildWorkspace(ws, def.cwd);
+      this.tabs.push(built.tab);
+      this.workspace.append(built.tab.view);
+      starts.push(...built.panes.map(async ({ pane, command }) => {
+        await pane.start();
+        if (command) {
+          await pane.whenReady();
+          pane.send(`${command}\r`);
+        }
+      }));
+    }
+    this.selectTab(first);
+    for (const t of this.tabs.slice(first)) this.renderLayout(t);
+    this.flashLabel(def.name || def.id);
+    await Promise.all(starts);
+    this.activePane()?.focus();
+  }
+
+  /** Un espace d'une disposition : fenêtres et arbre de divisions. */
+  private buildWorkspace(ws: WorkspaceDef, cwd: string | null): { tab: Tab; panes: { pane: TerminalPane; command: string | null }[] } {
+    const made: { pane: TerminalPane; command: string | null }[] = [];
+    const make = (c: CellDef | undefined) => {
+      const pane = new TerminalPane(this, c?.profile ?? null, c?.cwd ?? ws.cwd ?? cwd);
+      made.push({ pane, command: c?.command ?? null });
+      return pane.id;
+    };
+    let root: LayoutNode;
+    if (ws.tree) {
+      const build = (n: GridNode): LayoutNode =>
+        n.type === "cell" ? leaf(make(ws.cells[n.name])) : { type: "split", dir: n.dir, ratio: clampRatio(n.ratio), a: build(n.a), b: build(n.b) };
+      root = build(ws.tree);
+    } else {
+      const specs = ws.pane.length ? ws.pane : [{ profile: null, cwd: null, command: null }];
+      const ids = specs.map((sp) => make(sp));
+      root = leaf(ids[0]);
+      for (let i = 1; i < ids.length; i++) root = splitPane(root, ids[i - 1], ids[i], i % 2 ? "row" : "column");
+    }
+    const tab = this.makeTab(root, made.map((m) => m.pane), made[0].pane.id);
+    // Une grille est une disposition exacte : pas de réarrangement automatique.
+    if (ws.tree) tab.arrangement = "dwindle";
+    else if (ws.arrangement) tab.arrangement = ws.arrangement;
+    return { tab, panes: made };
+  }
+
+  /** « Enregistrer les espaces comme disposition… » : nom, commandes, démarrage. */
+  async saveLayoutDialog(): Promise<void> {
+    const tabs = this.tabs.filter((t) => t.panes.size > 0);
+    if (!tabs.length) return;
+    const profiles = this.state.snapshot;
+    // Une ligne par fenêtre rangée : sa commande (la dernière lancée) est modifiable.
+    const rows: { tab: number; pane: TerminalPane; name: string; input: HTMLInputElement }[] = [];
+    tabs.forEach((t, ti) => {
+      paneOrder(t.root).forEach((id, pi) => {
+        const pane = t.panes.get(id)!;
+        const input = h("input", { type: "text", class: "sv-cmd", placeholder: "(shell seul)", value: pane.blocks.lastCommand ?? "" });
+        rows.push({ tab: ti, pane, name: `p${pi + 1}`, input });
+      });
+    });
+    const nameInput = h("input", { type: "text", class: "sv-name", placeholder: "Mon bureau", value: "" });
+    const startup = h("input", { type: "checkbox" });
+    startup.checked = true;
+    const list = h(
+      "div",
+      { class: "sv-list" },
+      ...tabs.map((t, ti) =>
+        h(
+          "div",
+          { class: "sv-space" },
+          h("strong", {}, tabs.length > 1 ? `Espace ${this.tabs.indexOf(t) + 1}` : "Fenêtres"),
+          ...rows
+            .filter((r) => r.tab === ti)
+            .map((r) => h("label", { class: "sv-row" }, h("span", { class: "sv-where" }, `${r.name.slice(1)} · ${this.headTitle(r.pane)}`), r.input)),
+        ),
+      ),
+    );
+    const body = h(
+      "div",
+      { class: "sv-body" },
+      h("label", { class: "sv-row" }, h("span", { class: "sv-where" }, "Nom"), nameInput),
+      h("p", { class: "sv-help" }, "Chaque fenêtre rouvrira à sa place et à sa taille, dans son dossier, avec la commande ci-dessous (la dernière lancée ; videz pour un simple shell)."),
+      list,
+      h("label", { class: "sv-check" }, startup, " Ouvrir cette disposition au lancement d'Aether"),
+    );
+    const ok = await formDialog("Enregistrer les espaces comme disposition", body, "Enregistrer", () => nameInput.focus());
+    if (!ok) return;
+    const name = nameInput.value.trim() || "Mon bureau";
+    const id = slug(name) || "bureau";
+    const workspaces: ipc.SavedWorkspace[] = tabs.map((t, ti) => {
+      const own = rows.filter((r) => r.tab === ti);
+      const names = new Map(own.map((r) => [r.pane.id, r.name]));
+      const g = toGrid(t.root, (p) => names.get(p) ?? `p${p}`);
+      const cells: ipc.SavedWorkspace["cells"] = {};
+      for (const r of own) {
+        const prof = r.pane.profile?.id && r.pane.profile.id !== profiles.default_profile ? r.pane.profile.id : null;
+        cells[r.name] = { command: r.input.value.trim() || null, cwd: r.pane.cwd, profile: prof };
+      }
+      return { name: "", ...g, cells };
+    });
+    try {
+      await ipc.saveLayout(id, name, workspaces, startup.checked);
+      toast(startup.checked ? `Disposition « ${name} » enregistrée : elle s'ouvrira au prochain lancement.` : `Disposition « ${name} » enregistrée (Alt+L pour l'ouvrir).`, "success", 4000);
+    } catch (e) {
+      toast(String(e), "error", 6000);
+    }
+  }
+
+  // ------------------------------------------------------------- session
+
+  private scheduleSave(): void {
+    if (!this.sessionReady) return;
+    clearTimeout(this.saveTimer);
+    this.saveTimer = window.setTimeout(() => void this.saveSession(), 1000);
+  }
+
+  private snapshotSession(): SavedSession {
+    return {
+      version: 1,
+      active: this.activeTab,
+      tabs: this.tabs.map((t) => ({
+        root: t.root,
+        panes: Object.fromEntries([...t.panes].map(([id, p]) => [String(id), { profile: p.profile?.id ?? null, cwd: p.cwd }])),
+        active: t.active,
+        floating: [...t.floating],
+        free: t.free,
+        arrangement: t.arrangement,
+        masterRatio: t.masterRatio,
+      })),
+    };
+  }
+
+  async saveSession(): Promise<void> {
+    if (!this.sessionReady || !this.config().main.session.restore) return;
+    clearTimeout(this.saveTimer);
+    try {
+      await ipc.saveSession(JSON.stringify(this.snapshotSession()));
+    } catch (e) {
+      console.warn("session non enregistrée", e);
+    }
+  }
+
+  /** Rouvre les espaces de la dernière fois. Faux si rien à restaurer. */
+  private async restoreSession(): Promise<boolean> {
+    let saved: SavedSession;
+    try {
+      const raw = await ipc.loadSession();
+      if (!raw) return false;
+      saved = JSON.parse(raw);
+    } catch {
+      return false;
+    }
+    if (saved?.version !== 1 || !Array.isArray(saved.tabs) || !saved.tabs.length) return false;
+    const starts: Promise<void>[] = [];
+    const profiles = new Set(this.state.snapshot.profiles.map((p) => p.id));
+    for (const st of saved.tabs.slice(0, 20)) {
+      const root = sanitize(st.root);
+      if (!root || typeof st.panes !== "object") continue;
+      const ids = new Map<number, TerminalPane>();
+      const make = (old: number) => {
+        const known = ids.get(old);
+        if (known) return known.id;
+        const sp = st.panes[String(old)] ?? { profile: null, cwd: null };
+        const pane = new TerminalPane(this, sp.profile && profiles.has(sp.profile) ? sp.profile : null, typeof sp.cwd === "string" ? sp.cwd : null);
+        ids.set(old, pane);
+        return pane.id;
+      };
+      const tree = mapIds(root, make);
+      const floating = new Map<number, Rect>();
+      for (const [old, r] of Array.isArray(st.floating) ? st.floating : []) {
+        if (!r || typeof r.x !== "number") continue;
+        const id = ids.get(old)?.id ?? make(old);
+        floating.set(id, { x: r.x, y: r.y, w: Math.max(260, r.w), h: Math.max(150, r.h) });
+      }
+      const panes = [...ids.values()];
+      if (!panes.length) continue;
+      const active = ids.get(st.active)?.id ?? panes[0].id;
+      const tab = this.makeTab(tree, panes, paneOrder(tree).includes(active) || floating.has(active) ? active : paneOrder(tree)[0]);
+      tab.floating = floating;
+      tab.free = !!st.free && floating.size > 0;
+      if (App.ARRANGEMENTS.includes(st.arrangement)) tab.arrangement = st.arrangement;
+      if (typeof st.masterRatio === "number") tab.masterRatio = clampRatio(st.masterRatio);
+      this.tabs.push(tab);
+      this.workspace.append(tab.view);
+      for (const p of panes) starts.push(p.start());
+    }
+    if (!this.tabs.length) return false;
+    this.activeTab = -1;
+    this.selectTab(Math.min(Math.max(0, saved.active | 0), this.tabs.length - 1));
+    for (const t of this.tabs) this.renderLayout(t);
+    await Promise.all(starts);
+    this.activePane()?.focus();
+    if (this.tabs.length > 1 || this.tabs[0].panes.size > 1) toast(`Session restaurée : ${this.tabs.length} espace${this.tabs.length > 1 ? "s" : ""}.`, "info", 2200);
+    return true;
   }
 
   // ------------------------------------------------------------- interface
@@ -1164,6 +1855,11 @@ export class App implements PaneHost {
         items.push({ group: "Commande", label: titles.get(id) ?? id, hint: chord ? prettyChord(chord) : undefined, run: () => this.run(id) });
       }
     }
+    if (mode === "all") {
+      for (const l of this.config().layouts) {
+        items.push({ group: "Disposition", label: `Disposition : ${l.name || l.id}`, run: () => void this.openLayout(l) });
+      }
+    }
     if (mode === "all" || mode === "profile") {
       for (const p of this.state.snapshot.profiles) {
         items.push({ group: "Profil", label: `Nouvel onglet : ${p.name}`, run: () => void this.newTab(p.id) });
@@ -1194,6 +1890,47 @@ export class App implements PaneHost {
 
   currentTheme(): Theme {
     return this.theme;
+  }
+
+  profiles(): Profile[] {
+    return this.state.snapshot.profiles;
+  }
+
+  /** Éditeur de dispositions › Essayer : ferme le panneau et ouvre la disposition. */
+  tryLayout(def: LayoutDef): void {
+    this.look.close();
+    void this.openLayout(def);
+  }
+
+  setStartupLayout(id: string): Promise<void> {
+    return ipc.setAppearance([["startup.layout", id]]);
+  }
+
+  confirm(title: string, body: string, label: string): Promise<boolean> {
+    return confirmDialog(title, body, label);
+  }
+
+  monitors(): Promise<MonitorInfo[]> {
+    return ipc.listMonitors().catch(() => []);
+  }
+
+  applyWindowNow(): Promise<void> {
+    return ipc.applyWindowNow().catch((e) => toast(String(e), "info", 4000));
+  }
+
+  arrangement(): Arrangement {
+    return this.cur()?.arrangement ?? this.config().appearance.tiling.layout;
+  }
+
+  /** Panneau Apparence : disposition de l'espace affiché, retenue comme défaut. */
+  setArrangement(a: Arrangement): void {
+    const tab = this.cur();
+    if (tab) {
+      tab.arrangement = a;
+      if (tab.free) this.toggleFree();
+      this.renderLayout(tab);
+    }
+    void this.setLooks([["tiling.layout", a]]);
   }
 
   setLooks(entries: [string, ipc.LookValue][], label?: string): Promise<void> {

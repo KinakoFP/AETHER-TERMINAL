@@ -15,6 +15,8 @@ copy_on_select = true
 # Lancer Aether avec Windows (clé de registre HKCU\...\Run, sans droits admin).
 # Appliqué au démarrage et à chaque rechargement de la configuration.
 launch_at_startup = false
+# Images dans le terminal (Sixel et protocole d'images d'iTerm) : aepeek photo.png.
+images = true
 
 [shell]
 # Charge le moteur de prompt d'Aether dans PowerShell à l'ouverture : prompt du
@@ -33,3 +35,46 @@ style = "tabs"
 enabled = true
 # Éléments disponibles : "profile", "cwd", "exit", "size", "pid"
 items = ["profile", "cwd", "exit", "size"]
+
+[session]
+# Rouvrir les espaces, les fenêtres (disposition, groupes, fenêtres détachées)
+# et le dossier de chaque fenêtre au lancement suivant.
+restore = true
+
+[notifications]
+# Notification Windows quand une commande d'au moins N secondes se termine
+# alors que sa fenêtre n'est pas sous vos yeux. 0 = jamais.
+long_command = 10
+# Aussi quand Aether est au premier plan mais que vous êtes dans une autre fenêtre.
+when_focused = true
+
+[editor]
+# Ctrl+clic sur un chemin (src/app.ts:42) l'ouvre ici, à la bonne ligne.
+# "auto" : VS Code s'il est installé, sinon l'application par défaut.
+# Exemples : "code", "cursor", "zed", "subl", "notepad++", "nvim" (dans une nouvelle fenêtre).
+command = "auto"
+# Arguments ; {file}, {line} et {col} sont remplacés. Vide : connu pour
+# code/cursor/zed/subl/notepad++, sinon {file} seul.
+# args = ["--goto", "{file}:{line}:{col}"]
+args = []
+
+[startup]
+# Comment s'ouvre Aether. Le plus simple : Ctrl+Shift+A › Démarrage.
+# (Lancer Aether avec Windows : [general] launch_at_startup = true.)
+#
+# Fenêtre : "default" (taille d'origine, centrée), "windowed" (taille et place
+# ci-dessous), "maximized" (agrandie) ou "fullscreen" (plein écran).
+window = "default"
+# Écran : 1 = écran principal, 2, 3… = les autres, de gauche à droite.
+monitor = 1
+# En "windowed" : taille en % de l'écran, et place ("center", "left", "right",
+# "top", "bottom", "top-left", "top-right", "bottom-left", "bottom-right").
+width = 70
+height = 75
+position = "center"
+# Disposition de layouts.toml ouverte au lancement (fenêtres, divisions,
+# commandes). "" = rouvrir la session précédente ([session] restore).
+layout = ""
+# true : ces réglages ne s'appliquent que quand Aether démarre avec Windows ;
+# lancé à la main, il garde sa taille d'origine et rouvre la session.
+only_at_boot = false

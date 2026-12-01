@@ -84,6 +84,120 @@ pub(crate) fn validate(c: &Config, errors: &mut Vec<ConfigError>) {
     range(errors, f, "window.radius", a.window.radius, 0, 32);
     range(errors, f, "window.border_width", a.window.border_width, 0, 8);
     range(errors, f, "window.gap", a.window.gap, 0, 32);
+    range(errors, f, "tiling.master_ratio", a.tiling.master_ratio, 0.2, 0.8);
+    range(errors, f, "background.blur", a.background.blur, 0, 40);
+    range(errors, f, "background.dim", a.background.dim, 0.0, 0.9);
+    if a.background.image.contains('\0') {
+        errors.push(ConfigError::new(f, "background.image : chemin invalide"));
+    }
+
+    // main.toml › [startup]
+    let st = &c.main.startup;
+    range(errors, "main.toml", "startup.monitor", st.monitor, 1, 16);
+    range(errors, "main.toml", "startup.width", st.width, 20, 100);
+    range(errors, "main.toml", "startup.height", st.height, 20, 100);
+    if !st.layout.is_empty() && !c.layouts.iter().any(|l| l.id == st.layout) {
+        errors.push(ConfigError::new("main.toml", format!("startup.layout = \"{}\" : aucune disposition de ce nom dans layouts.toml", st.layout)));
+    }
+
+    // main.toml (suite)
+    range(errors, "main.toml", "notifications.long_command", c.main.notifications.long_command, 0, 86_400);
+    let ed = &c.main.editor;
+    if ed.command.trim().is_empty() {
+        errors.push(ConfigError::new("main.toml", "editor.command ne peut pas être vide (\"auto\" pour le choix automatique)"));
+    }
+    if ed.args.iter().any(|a| a.contains('\0')) {
+        errors.push(ConfigError::new("main.toml", "editor.args : argument invalide"));
+    }
+
+    // fetch.toml
+    let f = "fetch.toml";
+    let fe = &c.fetch;
+    range(errors, f, "layout.margin", fe.layout.margin, 0, 40);
+    range(errors, f, "layout.gap", fe.layout.gap, 0, 20);
+    range(errors, f, "layout.padding", fe.layout.padding, 0, 10);
+    range(errors, f, "layout.key_width", fe.layout.key_width, 0, 30);
+    range(errors, f, "logo.width", fe.logo.width, 4, 120);
+    range(errors, f, "logo.height", fe.logo.height, 2, 60);
+    if fe.layout.separator.chars().count() > 6 || fe.layout.separator.contains(['\n', '\r']) {
+        errors.push(ConfigError::new(f, "layout.separator : 6 caractères au plus, sur une ligne"));
+    }
+    if fe.layout.title.contains(['\n', '\r']) || fe.layout.title.chars().count() > 80 {
+        errors.push(ConfigError::new(f, "layout.title : une ligne de 80 caractères au plus"));
+    }
+    const LOGOS: &[&str] = &["aether", "auto", "arch", "windows", "linux", "apple", "debian", "ubuntu", "fedora", "small", "file", "image", "none"];
+    if !LOGOS.contains(&fe.logo.kind.as_str()) {
+        errors.push(ConfigError::new(f, format!("logo.kind = \"{}\" : attendu {}", fe.logo.kind, LOGOS.join(", "))));
+    }
+    let lc = &fe.logo.color;
+    if !(matches!(lc.as_str(), "accent" | "gradient" | "rainbow" | "theme") || is_hex_color(lc)) {
+        errors.push(ConfigError::new(f, format!("logo.color = \"{lc}\" : accent, gradient, rainbow, theme ou #rrggbb")));
+    }
+    for (k, v) in [("colors.title", &fe.colors.title), ("colors.key", &fe.colors.key), ("colors.value", &fe.colors.value), ("colors.separator", &fe.colors.separator)] {
+        if !v.is_empty() && !is_hex_color(v) {
+            errors.push(ConfigError::new(f, format!("{k} = \"{v}\" : #rrggbb ou \"\" (couleur du thème)")));
+        }
+    }
+    if fe.modules.len() > 60 {
+        errors.push(ConfigError::new(f, "modules : 60 lignes au plus"));
+    }
+    for m in &fe.modules {
+        let ok = FETCH_MODULES.contains(&m.as_str()) || m.strip_prefix("text:").is_some_and(|t| t.chars().count() <= 120 && !t.contains(['\n', '\r']));
+        if !ok {
+            errors.push(ConfigError::new(f, format!("modules : « {m} » inconnu. Disponibles : {}, ou text:… pour une ligne libre", FETCH_MODULES.join(", "))));
+        }
+    }
+    for (k, v) in &fe.labels {
+        if !FETCH_MODULES.contains(&k.as_str()) || v.chars().count() > 30 {
+            errors.push(ConfigError::new(f, format!("labels.{k} : ligne inconnue ou nom trop long (30 caractères)")));
+        }
+    }
+
+    // layouts.toml
+    let f = "layouts.toml";
+    let mut layout_ids = HashSet::new();
+    for (i, l) in c.layouts.iter().enumerate() {
+        let label = if l.id.is_empty() { format!("disposition n°{}", i + 1) } else { format!("disposition « {} »", l.id) };
+        if !valid_profile_id(&l.id) {
+            errors.push(ConfigError::new(f, format!("{label} : id requis, en minuscules, chiffres, - ou _")));
+        } else if !layout_ids.insert(l.id.clone()) {
+            errors.push(ConfigError::new(f, format!("{label} : id en double")));
+        }
+        let has_grid = !l.grid.is_empty();
+        if l.workspace.is_empty() && !has_grid && (l.pane.is_empty() || l.pane.len() > 9) {
+            errors.push(ConfigError::new(f, format!("{label} : 1 à 9 fenêtres ([[layout.pane]]), une grille (grid) ou des espaces ([[layout.workspace]]) attendus")));
+        }
+        if l.workspace.len() > 9 {
+            errors.push(ConfigError::new(f, format!("{label} : 9 espaces au plus")));
+        }
+        let check_cells = |grid: &[String], cells: &std::collections::BTreeMap<String, Cell>, where_: &str, errors: &mut Vec<ConfigError>| {
+            for k in cells.keys() {
+                if !grid.iter().any(|r| r.split_whitespace().any(|n| n == k)) {
+                    errors.push(ConfigError::new(f, format!("{label}{where_} : la case « {k} » n'apparaît pas dans la grille")));
+                }
+            }
+            for c in cells.values() {
+                if c.command.as_deref().is_some_and(|cmd| cmd.contains(['\n', '\r']) || cmd.len() > 1000) {
+                    errors.push(ConfigError::new(f, format!("{label}{where_} : commande sur une seule ligne attendue")));
+                }
+            }
+        };
+        check_cells(&l.grid, &l.cells, "", errors);
+        for (i, w) in l.workspace.iter().enumerate() {
+            let where_ = format!(", espace {}", i + 1);
+            if w.grid.is_empty() && (w.pane.is_empty() || w.pane.len() > 9) {
+                errors.push(ConfigError::new(f, format!("{label}{where_} : une grille ou 1 à 9 fenêtres attendues")));
+            }
+            check_cells(&w.grid, &w.cells, &where_, errors);
+        }
+        for (j, p) in l.pane.iter().enumerate() {
+            if let Some(cmd) = &p.command {
+                if cmd.contains('\n') || cmd.contains('\r') || cmd.len() > 1000 {
+                    errors.push(ConfigError::new(f, format!("{label}, fenêtre {} : commande sur une seule ligne attendue", j + 1)));
+                }
+            }
+        }
+    }
 
     // plugins.toml
     let f = "plugins.toml";

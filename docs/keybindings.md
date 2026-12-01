@@ -51,6 +51,19 @@ Alt+1…9 est aussi l'argument numérique de Readline et PSReadLine, et Alt+D
 | `pane.zoom` | Alt+Z | Afficher le panneau seul dans l'onglet (Alt+Z pour revenir) |
 | `pane.focus.next` / `pane.focus.prev` | Alt+PageDown / Alt+PageUp | Panneau suivant / précédent dans l'ordre |
 | `pane.swap.next` / `pane.swap.prev` | Alt+Shift+→ / Alt+Shift+← | Échanger avec le panneau suivant / précédent |
+| `scratchpad.toggle` | Alt+² (Alt+\` en QWERTY) | **Fenêtre spéciale** : un terminal par-dessus tout, qui se cache aussitôt (comme le *special workspace* de Hyprland). Son shell continue de tourner quand elle est cachée |
+| `layout.cycle` | Alt+A | Disposition de l'espace : dwindle (arbre) → master (une grande + pile) → colonnes |
+| `layout.menu` | Alt+L | Ouvrir une disposition nommée de `layouts.toml` (fenêtres, dossiers, commandes) |
+| `layout.editor` | — | Éditeur visuel des dispositions (panneau Apparence › Dispositions) |
+| `layout.save` | — | Enregistrer les espaces ouverts comme disposition (place et taille de chaque fenêtre, dossier, commande), et en option l'ouvrir au lancement |
+| `group.toggle` | Alt+G | **Groupe à onglets** : la fenêtre suivante rejoint la case de la fenêtre active, en onglets ; Alt+G à nouveau défait le groupe. Aussi : tenir un en-tête et le lâcher sur un autre **avec Maj** |
+| `group.next` / `group.prev` | Alt+W / Alt+Shift+W | Onglet suivant / précédent du groupe |
+| `pane.broadcast.toggle` | Alt+Shift+B | Taper dans **toutes les fenêtres** de l'espace en même temps (bord orange tant que c'est actif) |
+| `block.prev` / `block.next` | Ctrl+↑ / Ctrl+↓ | Remonter à la commande précédente / suivante (blocs de commandes) |
+| `block.copy.output` | Ctrl+Shift+O | Copier la sortie de la dernière commande |
+| `block.select.output` | — | Sélectionner la sortie de la dernière commande |
+| `copy.mode` | Ctrl+Shift+Espace | **Mode copie au clavier** façon vi : ←↓↑→ ou hjkl, w b e, 0 ^ $, g G, H M L, Ctrl+U/D, `v` sélection, `V` lignes, `y` ou Entrée copie, `/` cherche, Échap sort |
+| `wallpaper.pick` / `wallpaper.theme` | — | Choisir une image de fond / créer un thème à ses couleurs |
 | `palette.toggle` | Ctrl+Shift+P | Palette de commandes |
 | `appearance.menu` | Ctrl+Shift+A | Panneau Apparence : mode, style des fenêtres, opacité, effet, coins, écart, ligne de commande, avec aperçu |
 | `window.opacity.increase` / `decrease` | Ctrl+Alt+↑ / Ctrl+Alt+↓ | Fenêtres plus opaques / plus transparentes (5 % par cran) |
@@ -71,3 +84,14 @@ Alt+1…9 est aussi l'argument numérique de Readline et PSReadLine, et Alt+D
 Souris : clic droit = copier la sélection, ou coller s'il n'y en a pas ;
 clic molette sur un onglet = le fermer ; double-clic sur un séparateur de
 panneaux = 50/50 ; glisser un séparateur = redimensionner.
+
+**Ctrl+clic** sur un lien (`https://…`) l'ouvre dans le navigateur ; sur un
+chemin (`src/app.ts:42:7`, `main.c(12,5)`, `~/notes.md`, `C:\x\y.txt`) il
+l'ouvre dans l'éditeur de `main.toml › [editor]`, à la bonne ligne. Seuls
+les chemins qui existent sont soulignés. Dans un shell WSL, les chemins
+Linux sont ouverts par `\\wsl.localhost\<distribution>`.
+
+**Blocs de commandes** : avec l'intégration du shell, chaque commande
+terminée reçoit une barre dans la marge (verte si elle a réussi, rouge
+sinon) et un repère dans la barre de défilement. Un clic sur la barre :
+copier la sortie, copier la commande, sélectionner la sortie, relancer.

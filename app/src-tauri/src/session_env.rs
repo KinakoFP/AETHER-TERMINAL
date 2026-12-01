@@ -60,6 +60,9 @@ pub fn prepare(profile: &Profile, global_integration: bool, root: &Path, tools: 
     }
     env.push(("AETHER_HOME".into(), root.to_string_lossy().into_owned()));
     env.push(("AETHER_PROFILE".into(), profile.name.clone()));
+    // Les outils savent ainsi qu'ils tournent dans Aether (images, aefetch).
+    env.push(("TERM_PROGRAM".into(), "Aether".into()));
+    env.push(("TERM_PROGRAM_VERSION".into(), env!("CARGO_PKG_VERSION").into()));
     if let Some(theme) = &profile.theme {
         env.push(("AETHER_THEME".into(), theme.clone()));
     }
@@ -102,6 +105,7 @@ mod tests {
             theme: Some("nebula".into()),
             font_size: None,
             integration: None,
+            reconnect: false,
             detected: true,
         }
     }

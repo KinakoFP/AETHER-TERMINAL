@@ -169,6 +169,13 @@ conservés.
 
 ## profiles.toml
 
+`ssh_detect = true` (par défaut) ajoute un profil « SSH — hôte » pour chaque
+entrée `Host` de `~/.ssh/config` (sans les motifs `*`, `?`, `!` ; les
+`Include` ne sont pas suivis). Un profil SSH se **reconnecte tout seul** si
+la connexion tombe (2 s, puis 4, 8… jusqu'à 30 s ; Échap annule, Entrée
+reconnecte tout de suite). `reconnect = true/false` le règle pour n'importe
+quel profil. Les distributions WSL sont détectées toutes seules.
+
 ```toml
 auto_detect = true   # PowerShell 7, Windows PowerShell, CMD, Git Bash, WSL
 
@@ -192,6 +199,181 @@ Ids des profils détectés : `pwsh`, `windows-powershell`, `cmd`, `git-bash`,
 - SSH : `command = "ssh.exe"`, `args = ["utilisateur@hôte"]` (OpenSSH de
   Windows). Les mots de passe ne sont jamais stockés par Aether : utilisez
   des clés et `ssh-agent`.
+
+## Session, notifications, éditeur (main.toml)
+
+```toml
+[general]
+images = true          # images dans le terminal (Sixel, protocole iTerm) : aepeek photo.png
+
+[session]
+restore = true         # rouvrir espaces, fenêtres, groupes, dispositions et dossiers
+
+[notifications]
+long_command = 10      # notification si une commande d'au moins 10 s finit hors de vue (0 = jamais)
+when_focused = true    # message dans Aether si vous êtes dans une autre fenêtre d'Aether
+
+[editor]
+command = "auto"       # Ctrl+clic sur un chemin : "auto" = VS Code (ou Cursor, Codium), sinon l'appli par défaut
+args = []              # ex. ["--goto", "{file}:{line}:{col}"] ; connu pour code, cursor, zed, subl, notepad++, JetBrains
+```
+
+La session est enregistrée dans `session.json` (dossier d'Aether) : la
+disposition et le dossier de chaque fenêtre, jamais le contenu des
+terminaux. Les commandes en cours ne sont pas relancées.
+
+## Disposition, fond d'écran (appearance.toml)
+
+```toml
+[tiling]
+layout = "dwindle"     # "dwindle", "master" ou "columns" (Alt+A change l'espace en cours)
+master_ratio = 0.55    # part de la grande fenêtre en "master" (0.2 à 0.8)
+
+[background]
+image = ""             # chemin d'une image ; Ctrl+Shift+A › Fond d'écran › Choisir…
+blur = 0               # 0 à 40 px
+dim = 0.25             # 0 à 0.9
+fit = "cover"          # "cover", "contain", "center", "tile"
+```
+
+Le panneau Apparence crée aussi un thème « Fond d'écran »
+(`themes/custom/fond-ecran.toml`) aux couleurs de l'image : fond sombre
+teinté par l'image, accent tiré de sa couleur vive dominante, 16 couleurs
+prises dans l'image quand elle en a de proches (façon pywal).
+
+## animations.toml
+
+```toml
+enabled = true
+duration_ms = 140
+windows = "pop"        # ouverture/fermeture : "pop", "slide", "fade", "none"
+workspaces = "slide"   # changement d'espace : "slide", "fade", "none"
+```
+
+## fetch.toml
+
+Réglages d'`aefetch`. Le plus simple : `aefetch --config` (aperçu en direct,
+`s` enregistre). Le fichier est commenté ; les principaux réglages :
+
+```toml
+modules = ["title", "rule", "os", "kernel", "uptime", "shell", "terminal", "theme", "font", "cpu", "memory", "blank", "palette"]
+
+[layout]
+logo_position = "left"   # left, right, top, none
+frame = "none"           # none, rounded, sharp, double, heavy
+keys = "text"            # text, icons, both
+separator = " "
+title = "{user}@{host}"
+
+[logo]
+kind = "aether"          # aether, auto, arch, windows, linux, apple, debian, ubuntu, fedora, small, file, image, none
+image = ""               # kind = "image" : png, jpg, gif
+color = "theme"          # theme, accent, gradient, rainbow, #rrggbb
+
+[labels]
+memory = "RAM"
+```
+
+Lignes disponibles : title, rule, os, host, kernel, uptime, shell, terminal,
+profile, theme, font, cpu, cpu_usage, memory, swap, disk, disks, ip, locale,
+processes, date, time, palette, blank, et `"text:…"` pour une ligne libre.
+Dans un dessin ASCII (`kind = "file"`), `{1}` à `{6}` changent de couleur
+(accent, seconde couleur, rouge, vert, bleu, jaune).
+
+## Démarrage (main.toml › [startup])
+
+Comment s'ouvre Aether, sur quel écran, et avec quoi dedans. Le plus simple :
+Ctrl+Shift+A › **Démarrage** (carte des écrans, place de la fenêtre,
+disposition à ouvrir, « Essayer la fenêtre maintenant »).
+
+```toml
+[general]
+launch_at_startup = true   # lancer Aether avec Windows
+
+[startup]
+window = "fullscreen"      # "default", "windowed", "maximized", "fullscreen"
+monitor = 2                # 1 = écran principal, 2, 3… = les autres de gauche à droite
+width = 70                 # "windowed" : taille en % de l'écran
+height = 75
+position = "center"        # center, left, right, top, bottom, top-left, top-right, bottom-left, bottom-right
+layout = "accueil"         # disposition de layouts.toml ouverte au lancement ("" = session précédente)
+only_at_boot = false       # true : seulement quand Aether démarre avec Windows
+```
+
+## layouts.toml
+
+Des espaces prêts à l'emploi : ouverts par Alt+L, la palette, ou au
+lancement (`[startup] layout`).
+
+**Éditeur visuel** : Ctrl+Shift+A › onglet **Dispositions** (ou palette ›
+« Éditeur de dispositions »). À gauche la liste (nouvelle, dupliquer,
+supprimer) ; au centre le plan de l'espace : cliquez une case, coupez-la
+(« ⇆ à droite », « ⇅ en dessous »), supprimez-la, tirez les séparateurs
+(double-clic : moitié-moitié), ou partez d'une grille 2×2, 3×2… ; à droite,
+la commande de la case (suggestions aefetch, aematrix, aeclock…), son
+dossier et son profil. Plusieurs espaces par disposition, renommage,
+« Au lancement d'Aether », « Essayer » avant d'enregistrer. Rien n'est écrit
+avant « Enregistrer » (sauvegarde de l'ancien fichier dans `backups/`).
+
+Autre façon, par capture :
+arrangez vos fenêtres (divisions, groupes, plusieurs espaces), lancez dans
+chacune ce que vous voulez, puis palette › **« Enregistrer les espaces comme
+disposition… »** : chaque fenêtre est enregistrée à sa place et à sa taille,
+avec son dossier et sa dernière commande (modifiable avant d'enregistrer).
+
+À la main, avec une **grille** : chaque chaîne est une rangée, chaque mot une
+case ; un même nom sur plusieurs cases forme une seule fenêtre (rectangle).
+
+```toml
+[[layout]]
+id = "accueil"
+name = "Accueil"
+grid = [
+  "fetch fetch m1 m2",     # en haut à droite : 4 fenêtres égales
+  "fetch fetch m3 m4",
+  "sys   sys   clock clock",
+  "sys   sys   clock clock",
+]
+columns = [1, 1, 1, 1]     # largeurs relatives (facultatif)
+rows = [1, 1, 1, 1]        # hauteurs relatives (facultatif)
+
+[layout.cells]             # ce qui tourne dans chaque case (sinon un shell)
+fetch = "aefetch"
+m1 = "aematrix"
+m2 = "aematrix --color cyan"
+clock = "aeclock"
+sys = { command = "aesys", cwd = "~", profile = "pwsh" }
+```
+
+Plusieurs espaces d'un coup (Ctrl+1, Ctrl+2…) :
+
+```toml
+[[layout]]
+id = "travail"
+[[layout.workspace]]
+grid = ["edit edit term", "edit edit logs"]
+cells = { edit = "nvim .", logs = "npm run dev" }
+[[layout.workspace]]
+grid = ["a b"]
+cells = { a = "aesys", b = "aeproc" }
+```
+
+La forme d'origine (liste de fenêtres + `arrangement`) reste valable :
+
+```toml
+[[layout]]
+id = "dev"
+arrangement = "master"
+cwd = "~/projets/mon-app"
+[[layout.pane]]
+command = "nvim ."
+[[layout.pane]]
+command = "npm run dev"
+```
+
+Une grille doit pouvoir se découper en divisions successives (comme avec
+Alt+D) : quatre fenêtres imbriquées « en moulinet » sont refusées, avec un
+message qui le dit.
 
 ## keybindings.toml
 

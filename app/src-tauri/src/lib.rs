@@ -6,6 +6,8 @@
 //! - `aether-shells` : détection des shells et profils.
 
 mod autostart;
+mod extras;
+mod startup;
 mod session_env;
 mod logger;
 mod watcher;
@@ -80,12 +82,17 @@ struct StatePayload {
     platform: &'static str,
     version: &'static str,
     windows_build: Option<u32>,
+    /// Lancé par Windows à l'ouverture de session (`--autostart`).
+    launched_at_boot: bool,
 }
 
 impl AppState {
     fn snapshot_for(&self, config: aether_config::Config) -> Snapshot {
-        let profiles =
-            aether_shells::resolve(self.detected.read().unwrap().clone(), &config.profiles.profile, config.profiles.auto_detect);
+        let mut detected = self.detected.read().unwrap().clone();
+        if config.profiles.ssh_detect {
+            detected.extend(aether_shells::detect_ssh());
+        }
+        let profiles = aether_shells::resolve(detected, &config.profiles.profile, config.profiles.auto_detect);
         let default_profile =
             aether_shells::pick_default(&profiles, &config.main.general.default_profile).map(|p| p.id.clone());
         Snapshot { config, profiles, default_profile }
@@ -101,6 +108,7 @@ impl AppState {
             platform: std::env::consts::OS,
             version: env!("CARGO_PKG_VERSION"),
             windows_build: self.windows_build,
+            launched_at_boot: startup::launched_at_boot(),
         }
     }
 
@@ -230,7 +238,7 @@ struct ExitPayload {
 fn resolve_cwd(requested: Option<String>, profile: &Profile) -> Option<PathBuf> {
     let candidate = requested
         .filter(|s| !s.is_empty())
-        .map(PathBuf::from)
+        .map(|s| aether_shells::expand_home(&s))
         .or_else(|| profile.cwd.as_deref().map(aether_shells::expand_home))
         .or_else(dirs_home);
     candidate.filter(|p| p.is_dir()).or_else(dirs_home)
@@ -376,6 +384,51 @@ fn appearance_edit(key: &str, value: &serde_json::Value) -> Result<AppearanceEdi
         "topbar.style" => ("main.toml", &["topbar", "style"], text(&["tabs", "pills"])?),
         "topbar.enabled" => ("main.toml", &["topbar", "enabled"], boolean()?),
         "statusbar.enabled" => ("main.toml", &["statusbar", "enabled"], boolean()?),
+        "session.restore" => ("main.toml", &["session", "restore"], boolean()?),
+        "notifications.long_command" => (
+            "main.toml",
+            &["notifications", "long_command"],
+            value.as_i64().filter(|n| (0..=86_400).contains(n)).map(toml_edit::Value::from).ok_or("0 à 86400 secondes attendu")?,
+        ),
+        "tiling.layout" => ("appearance.toml", &["tiling", "layout"], text(&["dwindle", "master", "columns"])?),
+        "tiling.master_ratio" => {
+            let r = value.as_f64().filter(|r| (0.2..=0.8).contains(r)).ok_or("part entre 0.2 et 0.8 attendue")?;
+            ("appearance.toml", &["tiling", "master_ratio"], ((r * 100.0).round() / 100.0).into())
+        }
+        "background.image" => {
+            // Seul l'effacement passe par ici ; le choix d'une image passe par pick_wallpaper.
+            match value.as_str() {
+                Some("") => ("appearance.toml", &["background", "image"], "".into()),
+                _ => return Err("background.image : utilisez « Choisir… » dans le panneau Apparence".into()),
+            }
+        }
+        "background.blur" => ("appearance.toml", &["background", "blur"], value.as_i64().filter(|n| (0..=40).contains(n)).map(toml_edit::Value::from).ok_or("flou de 0 à 40 attendu")?),
+        "background.dim" => {
+            let d = value.as_f64().filter(|d| (0.0..=0.9).contains(d)).ok_or("assombrissement entre 0 et 0.9 attendu")?;
+            ("appearance.toml", &["background", "dim"], ((d * 100.0).round() / 100.0).into())
+        }
+        "background.fit" => ("appearance.toml", &["background", "fit"], text(&["cover", "contain", "center", "tile"])?),
+        "animations.enabled" => ("animations.toml", &["enabled"], boolean()?),
+        "general.launch_at_startup" => ("main.toml", &["general", "launch_at_startup"], boolean()?),
+        "startup.window" => ("main.toml", &["startup", "window"], text(&["default", "windowed", "maximized", "fullscreen"])?),
+        "startup.monitor" => ("main.toml", &["startup", "monitor"], value.as_i64().filter(|n| (1..=16).contains(n)).map(toml_edit::Value::from).ok_or("écran 1 à 16 attendu")?),
+        "startup.width" => ("main.toml", &["startup", "width"], value.as_i64().filter(|n| (20..=100).contains(n)).map(toml_edit::Value::from).ok_or("20 à 100 % attendu")?),
+        "startup.height" => ("main.toml", &["startup", "height"], value.as_i64().filter(|n| (20..=100).contains(n)).map(toml_edit::Value::from).ok_or("20 à 100 % attendu")?),
+        "startup.position" => (
+            "main.toml",
+            &["startup", "position"],
+            text(&["center", "left", "right", "top", "bottom", "top-left", "top-right", "bottom-left", "bottom-right"])?,
+        ),
+        "startup.layout" => {
+            let id = value.as_str().ok_or("identifiant de disposition attendu")?;
+            if !id.is_empty() && !aether_config::validate::valid_profile_id(id) {
+                return Err("identifiant de disposition invalide".into());
+            }
+            ("main.toml", &["startup", "layout"], id.into())
+        }
+        "startup.only_at_boot" => ("main.toml", &["startup", "only_at_boot"], boolean()?),
+        "animations.windows" => ("animations.toml", &["windows"], text(&["pop", "slide", "fade", "none"])?),
+        "animations.workspaces" => ("animations.toml", &["workspaces"], text(&["slide", "fade", "none"])?),
         _ => return Err(format!("réglage inconnu : {key}")),
     })
 }
@@ -527,12 +580,15 @@ pub fn run() {
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(state)
         .setup(move |app| {
             log::info!("fenêtre en préparation ({} ms)", started.elapsed().as_millis());
             detect_wsl_in_background(app.handle().clone());
             apply_window_effect(app.handle());
             apply_autostart(app.handle());
+            startup::apply_at_launch(app.handle());
             watcher::start(app.handle().clone());
             Ok(())
         })
@@ -549,6 +605,18 @@ pub fn run() {
             preview_prompt,
             save_theme,
             open_config_dir,
+            extras::save_session,
+            extras::load_session,
+            extras::resolve_paths,
+            extras::open_url,
+            extras::open_path,
+            extras::wallpaper,
+            extras::pick_wallpaper,
+            extras::notify,
+            startup::list_monitors,
+            startup::apply_window_now,
+            startup::save_layout,
+            startup::delete_layout,
         ])
         .build(tauri::generate_context!())
         .expect("échec du démarrage de l'application");
