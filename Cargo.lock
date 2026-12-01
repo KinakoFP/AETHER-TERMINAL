@@ -14,11 +14,13 @@ version = "0.1.0"
 dependencies = [
  "aether-config",
  "aether-prompt",
+ "chrono",
  "crossterm",
  "serde",
  "serde_json",
  "sysinfo",
  "tempfile",
+ "toml_edit 0.22.27",
  "unicode-width",
 ]
 

@@ -101,6 +101,49 @@ pub(crate) fn validate(c: &Config, errors: &mut Vec<ConfigError>) {
         errors.push(ConfigError::new("main.toml", "editor.args : argument invalide"));
     }
 
+    // fetch.toml
+    let f = "fetch.toml";
+    let fe = &c.fetch;
+    range(errors, f, "layout.margin", fe.layout.margin, 0, 40);
+    range(errors, f, "layout.gap", fe.layout.gap, 0, 20);
+    range(errors, f, "layout.padding", fe.layout.padding, 0, 10);
+    range(errors, f, "layout.key_width", fe.layout.key_width, 0, 30);
+    range(errors, f, "logo.width", fe.logo.width, 4, 120);
+    range(errors, f, "logo.height", fe.logo.height, 2, 60);
+    if fe.layout.separator.chars().count() > 6 || fe.layout.separator.contains(['\n', '\r']) {
+        errors.push(ConfigError::new(f, "layout.separator : 6 caractères au plus, sur une ligne"));
+    }
+    if fe.layout.title.contains(['\n', '\r']) || fe.layout.title.chars().count() > 80 {
+        errors.push(ConfigError::new(f, "layout.title : une ligne de 80 caractères au plus"));
+    }
+    const LOGOS: &[&str] = &["aether", "auto", "arch", "windows", "linux", "apple", "debian", "ubuntu", "fedora", "small", "file", "image", "none"];
+    if !LOGOS.contains(&fe.logo.kind.as_str()) {
+        errors.push(ConfigError::new(f, format!("logo.kind = \"{}\" : attendu {}", fe.logo.kind, LOGOS.join(", "))));
+    }
+    let lc = &fe.logo.color;
+    if !(matches!(lc.as_str(), "accent" | "gradient" | "rainbow" | "theme") || is_hex_color(lc)) {
+        errors.push(ConfigError::new(f, format!("logo.color = \"{lc}\" : accent, gradient, rainbow, theme ou #rrggbb")));
+    }
+    for (k, v) in [("colors.title", &fe.colors.title), ("colors.key", &fe.colors.key), ("colors.value", &fe.colors.value), ("colors.separator", &fe.colors.separator)] {
+        if !v.is_empty() && !is_hex_color(v) {
+            errors.push(ConfigError::new(f, format!("{k} = \"{v}\" : #rrggbb ou \"\" (couleur du thème)")));
+        }
+    }
+    if fe.modules.len() > 60 {
+        errors.push(ConfigError::new(f, "modules : 60 lignes au plus"));
+    }
+    for m in &fe.modules {
+        let ok = FETCH_MODULES.contains(&m.as_str()) || m.strip_prefix("text:").is_some_and(|t| t.chars().count() <= 120 && !t.contains(['\n', '\r']));
+        if !ok {
+            errors.push(ConfigError::new(f, format!("modules : « {m} » inconnu. Disponibles : {}, ou text:… pour une ligne libre", FETCH_MODULES.join(", "))));
+        }
+    }
+    for (k, v) in &fe.labels {
+        if !FETCH_MODULES.contains(&k.as_str()) || v.chars().count() > 30 {
+            errors.push(ConfigError::new(f, format!("labels.{k} : ligne inconnue ou nom trop long (30 caractères)")));
+        }
+    }
+
     // layouts.toml
     let f = "layouts.toml";
     let mut layout_ids = HashSet::new();

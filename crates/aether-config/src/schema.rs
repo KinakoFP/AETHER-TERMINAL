@@ -243,6 +243,180 @@ pub struct StartupPlugins {
     pub fetch: bool,
 }
 
+// --------------------------------------------------------------- fetch.toml
+
+/// Réglages d'aefetch (`aefetch --config` pour les changer en voyant le résultat).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct FetchFile {
+    pub layout: FetchLayout,
+    pub logo: FetchLogo,
+    pub colors: FetchColors,
+    /// Lignes affichées, dans l'ordre (voir FETCH_MODULES ; `text:…` pour une ligne libre).
+    pub modules: Vec<String>,
+    /// Noms des lignes : `os = "Système"`.
+    pub labels: BTreeMap<String, String>,
+}
+
+impl Default for FetchFile {
+    fn default() -> Self {
+        Self {
+            layout: FetchLayout::default(),
+            logo: FetchLogo::default(),
+            colors: FetchColors::default(),
+            modules: FETCH_DEFAULT_MODULES.iter().map(|s| s.to_string()).collect(),
+            labels: BTreeMap::new(),
+        }
+    }
+}
+
+/// Lignes disponibles dans aefetch.
+pub const FETCH_MODULES: &[&str] = &[
+    "title", "rule", "os", "host", "kernel", "uptime", "shell", "terminal", "profile", "theme", "font", "cpu", "cpu_usage",
+    "memory", "swap", "disk", "disks", "ip", "locale", "processes", "date", "time", "palette", "blank",
+];
+
+/// Lignes de l'aefetch d'origine.
+pub const FETCH_DEFAULT_MODULES: &[&str] =
+    &["title", "rule", "os", "kernel", "uptime", "shell", "terminal", "theme", "font", "cpu", "memory", "blank", "palette"];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LogoPosition {
+    #[default]
+    Left,
+    Right,
+    Top,
+    None,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FetchAlign {
+    #[default]
+    Top,
+    Center,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FetchFrame {
+    #[default]
+    None,
+    Rounded,
+    Sharp,
+    Double,
+    Heavy,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FetchKeys {
+    /// « OS », « Noyau »…
+    #[default]
+    Text,
+    /// Un symbole par ligne.
+    Icons,
+    /// Symbole puis nom.
+    Both,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FetchPalette {
+    #[default]
+    Blocks,
+    Circles,
+    Dots,
+    Line,
+    None,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct FetchLayout {
+    /// Place du logo : à gauche, à droite, au-dessus, ou aucun.
+    pub logo_position: LogoPosition,
+    /// Marge à gauche (colonnes).
+    pub margin: u32,
+    /// Espace entre le logo et les infos.
+    pub gap: u32,
+    /// Lignes vides au-dessus et en dessous.
+    pub padding: u32,
+    /// Alignement vertical de la colonne la plus courte.
+    pub align: FetchAlign,
+    /// Largeur des noms (0 : automatique).
+    pub key_width: u32,
+    /// Entre le nom et la valeur.
+    pub separator: String,
+    /// Cadre autour des infos.
+    pub frame: FetchFrame,
+    pub keys: FetchKeys,
+    /// Barres pour la mémoire, le swap et les disques.
+    pub bars: bool,
+    /// Titre : `{user}`, `{host}`, `{os}`, `{shell}` sont remplacés.
+    pub title: String,
+}
+
+impl Default for FetchLayout {
+    fn default() -> Self {
+        Self {
+            logo_position: LogoPosition::Left,
+            margin: 2,
+            gap: 2,
+            padding: 1,
+            align: FetchAlign::Top,
+            key_width: 9,
+            separator: " ".into(),
+            frame: FetchFrame::None,
+            keys: FetchKeys::Text,
+            bars: true,
+            title: "{user}@{host}".into(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct FetchLogo {
+    /// `aether`, `auto` (selon le système), `arch`, `windows`, `linux`,
+    /// `apple`, `debian`, `ubuntu`, `fedora`, `small`, `file`, `image`, `none`.
+    pub kind: String,
+    /// Fichier texte (dessin ASCII) pour `kind = "file"`.
+    pub file: String,
+    /// Image (png, jpg, gif) pour `kind = "image"` : affichée dans Aether,
+    /// le logo `aether` sinon.
+    pub image: String,
+    /// Taille de l'image en colonnes et en lignes.
+    pub width: u32,
+    pub height: u32,
+    /// `accent`, `gradient`, `rainbow`, `theme` (couleurs propres au logo) ou `#rrggbb`.
+    pub color: String,
+}
+
+impl Default for FetchLogo {
+    fn default() -> Self {
+        Self { kind: "aether".into(), file: String::new(), image: String::new(), width: 28, height: 12, color: "theme".into() }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct FetchColors {
+    /// "" : couleur du thème ; sinon `#rrggbb`.
+    pub title: String,
+    pub key: String,
+    pub value: String,
+    pub separator: String,
+    pub palette: FetchPalette,
+}
+
+impl Default for FetchColors {
+    fn default() -> Self {
+        Self { title: String::new(), key: String::new(), value: String::new(), separator: String::new(), palette: FetchPalette::Blocks }
+    }
+}
+
 // ---------------------------------------------------------- appearance.toml
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -723,6 +897,7 @@ pub struct Config {
     pub keybindings: Vec<Binding>,
     pub profiles: ProfilesFile,
     pub plugins: PluginsFile,
+    pub fetch: FetchFile,
     pub layouts: Vec<LayoutDef>,
     pub themes: BTreeMap<String, Theme>,
 }

@@ -6,7 +6,7 @@ actif.
 
 | Commande | Ce qu'elle fait | Accès |
 |---|---|---|
-| `aefetch` | Infos système façon neofetch : OS, noyau, uptime, shell, terminal, thème, police, CPU, mémoire, palette | lecture système |
+| `aefetch` | Infos système façon neofetch / fastfetch. **`aefetch --config`** règle tout avec aperçu en direct : logo (9 intégrés, dessin ASCII, image), position, marges, cadre, séparateur, symboles, lignes (24 au choix + textes libres) et leur ordre, noms, couleurs, affichage à l'ouverture. Réglages dans `fetch.toml` | lecture système, écrit `fetch.toml` et `plugins.toml` avec sauvegarde |
 | `aecolors` | Les 16 couleurs du thème (`--names` pour les valeurs) | aucun |
 | `aeclock` | Grande horloge en blocs, `q` pour quitter | aucun |
 | `aesys` | Moniteur CPU, mémoire, swap, réseau, disques, `q` pour quitter | lecture système |

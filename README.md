@@ -127,7 +127,7 @@ Windows et Linux et publie l'exécutable et les installateurs en artefacts.
 ### Phase 3 — Personnalisation
 | | Fonctionnalité | Notes |
 |---|---|---|
-| ✅ | Configuration TOML | 7 fichiers, commentés, [référence](docs/configuration.md) |
+| ✅ | Configuration TOML | 8 fichiers, commentés, [référence](docs/configuration.md) |
 | ✅ | Validation | toutes les erreurs listées avec fichier/ligne/colonne |
 | ✅ | Rechargement à chaud | garde la dernière config valide en cas d'erreur |
 | ✅ | Sauvegardes | avant toute modification par Aether (`backups/`) |

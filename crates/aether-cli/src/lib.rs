@@ -8,6 +8,7 @@ use unicode_width::UnicodeWidthStr;
 pub use aether_prompt::{active_theme, load_config, strip_ansi};
 
 pub mod data;
+pub mod fetch;
 pub mod fuzzy;
 pub mod help;
 pub mod picker;

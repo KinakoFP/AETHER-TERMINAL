@@ -118,9 +118,91 @@ pub fn set_value(
     Ok(backup_path)
 }
 
+/// Plusieurs modifications d'un même fichier en une écriture : `values`
+/// remplacent (ou créent) des clés en gardant leurs commentaires, `tables`
+/// remplacent le contenu d'une table (ex. `[labels]`). Si le fichier n'existe
+/// pas, on part de `default_text` (le fichier commenté d'origine).
+pub fn set_many(
+    paths: &ConfigPaths,
+    file_name: &str,
+    default_text: &str,
+    values: &[(&[&str], toml_edit::Value)],
+    tables: &[(&str, Vec<(String, toml_edit::Value)>)],
+    with_backup: bool,
+) -> Result<Option<PathBuf>, EditError> {
+    let path = paths.file(file_name);
+    let original = match fs::read_to_string(&path) {
+        Ok(t) => t,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => default_text.to_string(),
+        Err(e) => return Err(e.into()),
+    };
+    let parse_err = |msg: String| EditError::Parse { file: file_name.into(), msg };
+    let mut doc: toml_edit::DocumentMut = original.parse().map_err(|e: toml_edit::TomlError| parse_err(e.to_string()))?;
+    for (key_path, value) in values {
+        let Some((last, parents)) = key_path.split_last() else { continue };
+        let mut table = doc.as_table_mut();
+        for t in parents {
+            if !table.contains_key(t) {
+                table.insert(t, toml_edit::Item::Table(toml_edit::Table::new()));
+            }
+            table = table.get_mut(t).and_then(|i| i.as_table_mut()).ok_or_else(|| parse_err(format!("« {t} » n'est pas une table")))?;
+        }
+        let decor = table.get(last).and_then(|i| i.as_value()).map(|v| v.decor().clone());
+        let mut new_value = value.clone();
+        if let Some(d) = decor {
+            *new_value.decor_mut() = d;
+        }
+        table[*last] = toml_edit::Item::Value(new_value);
+    }
+    for (name, entries) in tables {
+        if !doc.contains_key(name) {
+            doc.insert(name, toml_edit::Item::Table(toml_edit::Table::new()));
+        }
+        let table = doc.get_mut(name).and_then(|i| i.as_table_mut()).ok_or_else(|| parse_err(format!("« {name} » n'est pas une table")))?;
+        let keep: Vec<&str> = entries.iter().map(|(k, _)| k.as_str()).collect();
+        let stale: Vec<String> = table.iter().map(|(k, _)| k.to_string()).filter(|k| !keep.contains(&k.as_str())).collect();
+        for k in stale {
+            table.remove(&k);
+        }
+        for (k, v) in entries {
+            table[k.as_str()] = toml_edit::Item::Value(v.clone());
+        }
+    }
+    let new_text = doc.to_string();
+    if new_text == original && path.exists() {
+        return Ok(None);
+    }
+    let backup_path = if with_backup && path.exists() { Some(backup(paths, &path)?) } else { None };
+    fs::create_dir_all(&paths.config_dir)?;
+    write_atomic(&path, &new_text)?;
+    Ok(backup_path)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn set_many_keeps_comments_and_replaces_tables() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = ConfigPaths::from_root(dir.path());
+        let default = "# tête\nmodules = [\"os\"]\n\n[layout]\nmargin = 2   # marge\n\n[labels]\nos = \"Système\"\n";
+        let arr: toml_edit::Array = ["os", "cpu"].into_iter().collect();
+        set_many(
+            &paths,
+            "fetch.toml",
+            default,
+            &[(&["modules"], toml_edit::Value::Array(arr)), (&["layout", "margin"], 4i64.into()), (&["logo", "kind"], "arch".into())],
+            &[("labels", vec![("cpu".into(), "Processeur".into())])],
+            true,
+        )
+        .unwrap();
+        let text = fs::read_to_string(paths.file("fetch.toml")).unwrap();
+        assert!(text.starts_with("# tête\nmodules = [\"os\", \"cpu\"]"), "{text}");
+        assert!(text.contains("margin = 4   # marge"), "{text}");
+        assert!(text.contains("[logo]\nkind = \"arch\""), "{text}");
+        assert!(text.contains("cpu = \"Processeur\"") && !text.contains("Système"), "{text}");
+    }
 
     #[test]
     fn edits_preserve_comments_and_backup() {

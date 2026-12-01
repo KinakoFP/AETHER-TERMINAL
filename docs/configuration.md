@@ -250,6 +250,36 @@ windows = "pop"        # ouverture/fermeture : "pop", "slide", "fade", "none"
 workspaces = "slide"   # changement d'espace : "slide", "fade", "none"
 ```
 
+## fetch.toml
+
+Réglages d'`aefetch`. Le plus simple : `aefetch --config` (aperçu en direct,
+`s` enregistre). Le fichier est commenté ; les principaux réglages :
+
+```toml
+modules = ["title", "rule", "os", "kernel", "uptime", "shell", "terminal", "theme", "font", "cpu", "memory", "blank", "palette"]
+
+[layout]
+logo_position = "left"   # left, right, top, none
+frame = "none"           # none, rounded, sharp, double, heavy
+keys = "text"            # text, icons, both
+separator = " "
+title = "{user}@{host}"
+
+[logo]
+kind = "aether"          # aether, auto, arch, windows, linux, apple, debian, ubuntu, fedora, small, file, image, none
+image = ""               # kind = "image" : png, jpg, gif
+color = "theme"          # theme, accent, gradient, rainbow, #rrggbb
+
+[labels]
+memory = "RAM"
+```
+
+Lignes disponibles : title, rule, os, host, kernel, uptime, shell, terminal,
+profile, theme, font, cpu, cpu_usage, memory, swap, disk, disks, ip, locale,
+processes, date, time, palette, blank, et `"text:…"` pour une ligne libre.
+Dans un dessin ASCII (`kind = "file"`), `{1}` à `{6}` changent de couleur
+(accent, seconde couleur, rouge, vert, bleu, jaune).
+
 ## layouts.toml
 
 Des espaces prêts à l'emploi, ouverts par Alt+L ou la palette
