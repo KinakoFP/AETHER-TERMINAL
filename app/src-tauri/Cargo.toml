@@ -39,3 +39,4 @@ winreg = "0.52"
 
 [dev-dependencies]
 tempfile.workspace = true
+toml.workspace = true

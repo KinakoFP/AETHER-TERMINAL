@@ -27,7 +27,7 @@ pub struct PluginInit {
     pub jump: Option<(String, String)>,
     /// `aefind` et ses raccourcis (fichiers, historique, dossiers), `""` = aucun.
     pub find: Option<(String, [String; 3])>,
-    /// `aefiles`.
+    /// `aefm` (aussi appelé `aefiles`).
     pub files: Option<String>,
     /// Autosuggestion, avec la couleur du texte suggéré.
     pub suggest: Option<String>,
@@ -78,7 +78,7 @@ pub fn plugins(shell: Shell, p: &PluginInit) -> String {
                 ));
             }
             if let Some(f) = &p.files {
-                out.push_str(&format!("function global:aefiles {{ $d = __AetherPlugin {} $args; if ($d) {{ Set-Location -LiteralPath $d }} }}\n", q(f)));
+                out.push_str(&format!("function global:aefm {{ $d = __AetherPlugin {} $args; if ($d) {{ Set-Location -LiteralPath $d }} }}\nSet-Alias -Name aefiles -Value aefm -Scope Global\n", q(f)));
             }
             if let Some((bin, keys)) = &p.find {
                 out.push_str("if (Get-Module -Name PSReadLine) {\n");
@@ -118,7 +118,7 @@ pub fn plugins(shell: Shell, p: &PluginInit) -> String {
                 ));
             }
             if let Some(f) = &p.files {
-                out.push_str(&format!("__aether_files={}\naefiles() {{ local d; d=\"$(\"$__aether_files\" \"$@\")\" && [ -n \"$d\" ] && cd -- \"$d\"; }}\n", q(f)));
+                out.push_str(&format!("__aether_files={}\naefm() {{ local d; d=\"$(\"$__aether_files\" \"$@\")\" && [ -n \"$d\" ] && cd -- \"$d\"; }}\naefiles() {{ aefm \"$@\"; }}\n", q(f)));
             }
             if let Some((bin, keys)) = &p.find {
                 out.push_str(&format!("__aether_find={}\n{BASH_FIND}", q(bin)));
@@ -135,7 +135,9 @@ pub fn plugins(shell: Shell, p: &PluginInit) -> String {
                 }
             }
             if p.suggest.is_some() {
-                out.push_str("# aesuggest : Bash n'affiche pas de suggestion grisée (utilisez PowerShell, Zsh ou Fish).\n");
+                // Bash ne sait pas afficher de suggestion grisée : Aether la dessine
+                // lui-même, à partir de la fin du prompt que marque OSC 133;B.
+                out.push_str("__aether_mark='\\[\\e]133;B\\a\\]'\n");
             }
         }
         Shell::Zsh => {
@@ -146,7 +148,7 @@ pub fn plugins(shell: Shell, p: &PluginInit) -> String {
                 ));
             }
             if let Some(f) = &p.files {
-                out.push_str(&format!("typeset -g __aether_files={}\naefiles() {{ local d; d=\"$(\"$__aether_files\" \"$@\")\" && [[ -n $d ]] && cd -- \"$d\"; }}\n", q(f)));
+                out.push_str(&format!("typeset -g __aether_files={}\naefm() {{ local d; d=\"$(\"$__aether_files\" \"$@\")\" && [[ -n $d ]] && cd -- \"$d\"; }}\naefiles() {{ aefm \"$@\"; }}\n", q(f)));
             }
             if let Some((bin, keys)) = &p.find {
                 out.push_str(&format!("typeset -g __aether_find={}\n{ZSH_FIND}", q(bin)));
@@ -174,7 +176,7 @@ pub fn plugins(shell: Shell, p: &PluginInit) -> String {
                 ));
             }
             if let Some(f) = &p.files {
-                out.push_str(&format!("set -g __aether_files {}\nfunction aefiles; set -l d ($__aether_files $argv); and test -n \"$d\"; and cd -- $d; end\n", q(f)));
+                out.push_str(&format!("set -g __aether_files {}\nfunction aefm; set -l d ($__aether_files $argv); and test -n \"$d\"; and cd -- $d; end\nfunction aefiles; aefm $argv; end\n", q(f)));
             }
             if let Some((bin, keys)) = &p.find {
                 out.push_str(&format!("set -g __aether_find {}\n{FISH_FIND}", q(bin)));
@@ -325,7 +327,48 @@ const ZSH_SUGGEST: &str = r#"if (( ! ${+functions[_zsh_autosuggest_start]} )); t
   done
   unset __aether_f
 fi
-ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg={COLOR}'
+if (( ${+functions[_zsh_autosuggest_start]} )); then
+  ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg={COLOR}'
+else
+  # zsh-autosuggestions absent : suggestion intégrée, la commande la plus
+  # récente de l'historique qui commence pareil. → ou Fin l'accepte.
+  typeset -g __aether_rh=''
+  __aether_suggest() {
+    [[ -n $__aether_rh ]] && region_highlight=("${(@)region_highlight:#${(b)__aether_rh}}")
+    __aether_rh=''
+    POSTDISPLAY=''
+    (( CURSOR == $#BUFFER )) && [[ -n $BUFFER && $KEYMAP != vicmd ]] || return 0
+    local h=${history[(r)${(b)BUFFER}?*]}
+    [[ -n $h && $h != *$'\n'* ]] || return 0
+    POSTDISPLAY=${h#$BUFFER}
+    __aether_rh="$#BUFFER $(( $#BUFFER + $#POSTDISPLAY )) fg={COLOR}"
+    region_highlight+=("$__aether_rh")
+  }
+  __aether_accept() {
+    if [[ -n $POSTDISPLAY ]] && (( CURSOR == $#BUFFER )); then
+      BUFFER+=$POSTDISPLAY
+      CURSOR=$#BUFFER
+      POSTDISPLAY=''
+    else
+      zle .$WIDGET
+    fi
+  }
+  # Mot suivant de la suggestion (Alt+F, Ctrl+→).
+  __aether_accept_word() {
+    if [[ -n $POSTDISPLAY ]] && (( CURSOR == $#BUFFER )); then
+      local w=${(M)POSTDISPLAY##[[:space:]]#[^[:space:]]#}
+      BUFFER+=$w
+      CURSOR=$#BUFFER
+    else
+      zle .$WIDGET
+    fi
+  }
+  zle -N forward-char __aether_accept
+  zle -N end-of-line __aether_accept
+  zle -N forward-word __aether_accept_word
+  zle -N emacs-forward-word __aether_accept_word
+  autoload -Uz add-zle-hook-widget && add-zle-hook-widget line-pre-redraw __aether_suggest
+fi
 "#;
 
 const FISH_FIND: &str = r#"function __aether_find_files
@@ -618,6 +661,7 @@ __aether_precmd() {
 }
 
 __aether_line_finish() {
+  POSTDISPLAY=''
   __aether_render 0 --transient
   zle reset-prompt
 }
@@ -668,7 +712,7 @@ __aether_prompt() {
   fi
   local out
   out="$(AETHER_CMD="$cmd" "$__aether_bin" prompt --shell bash --status "$code" --width "${COLUMNS:-0}" --time "$(printf '%(%H:%M)T' -1)" --cwd "$PWD" ${flags[@]+"${flags[@]}"})"
-  PS1="$out"
+  PS1="$out${__aether_mark-}"
   return $code
 }
 
@@ -759,7 +803,7 @@ mod tests {
         let p = PluginInit {
             jump: Some(("/opt/aejump".into(), "j".into())),
             find: Some(("/opt/aefind".into(), ["ctrl+t".into(), "ctrl+r".into(), "".into()])),
-            files: Some("/opt/aefiles".into()),
+            files: Some("/opt/aefm".into()),
             suggest: Some("#6c7086".into()),
             hist: Some(("/opt/aehist".into(), "ctrl+r".into())),
         };
@@ -769,7 +813,8 @@ mod tests {
         assert!(pw.contains("-Chord 'Ctrl+t'") && pw.contains("-Chord 'Ctrl+r'"));
         assert!(!pw.contains("AetherFindDirs"), "raccourci vide = pas de raccourci");
         assert!(pw.contains("PredictionSource History"));
-        assert!(pw.contains("function global:aefiles"));
+        assert!(pw.contains("function global:aefm"));
+        assert!(pw.contains("Set-Alias -Name aefiles -Value aefm"));
         let b = plugins(Shell::Bash, &p);
         assert!(b.contains("bind -x '\"\\C-t\": __aether_find_files'"), "{b}");
         assert!(b.contains("j() { local p;"));

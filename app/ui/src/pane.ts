@@ -9,8 +9,11 @@ import { ImageAddon } from "@xterm/addon-image";
 import { CommandBlocks, type Block, type Finished } from "./blocks";
 import { move, span, type BufferView, type Pos } from "./copymode";
 import * as ipc from "./ipc";
+import { ACTION_LABEL, HINT_ACTIONS, canOpen, findHints, labels, type HintAction, type HintMatch } from "./hints";
 import { findLinks, type Found } from "./links";
 import { parseOsc133, parseOsc7, parseOsc9 } from "./osc";
+import { firstWord, sharedHistory, suggestFor } from "./suggest";
+import { NO_EFFECTS, ruleEffects, sshHostOf, sshHostOfCommand, type PaneFacts, type RuleEffects } from "./rules";
 import { effectiveOpacity, xtermTheme } from "./theme";
 import type { Config, Profile, Theme } from "./types";
 import { h } from "./ui";
@@ -92,6 +95,10 @@ export class TerminalPane {
   private headTitle: HTMLSpanElement;
   private headPips: HTMLSpanElement;
   private headStatus: HTMLSpanElement;
+  private headRule: HTMLSpanElement;
+  /** Effets des règles de fenêtres (rules.toml) qui s'appliquent maintenant. */
+  rules: RuleEffects = NO_EFFECTS;
+  private rulesKey = "";
   readonly term: Terminal;
   readonly search = new SearchAddon();
   private fit = new FitAddon();
@@ -105,6 +112,14 @@ export class TerminalPane {
   /** Mode copie au clavier : curseur, début de sélection, sélection par lignes. */
   private copy: { cur: Pos; anchor: Pos | null; lines: boolean } | null = null;
   private copyHint: HTMLDivElement;
+  /** Mode hints : étiquettes affichées, lettres déjà tapées, action choisie. */
+  private hints: { items: { m: HintMatch; label: string; el: HTMLElement }[]; typed: string; action: HintAction; layer: HTMLDivElement } | null = null;
+  private hintBar: HTMLDivElement;
+  /** Début de la saisie (fin du prompt marquée par OSC 133;B), en coordonnées du tampon. */
+  private inputStart: { x: number; y: number } | null = null;
+  private ghost: HTMLSpanElement | null = null;
+  private ghostText = "";
+  private ghostQueued = false;
   private reconnectTimer: number | undefined;
   private reconnectTries = 0;
   private startedAt = 0;
@@ -132,6 +147,8 @@ export class TerminalPane {
     this.headTitle = h("span", { class: "ph-title" });
     this.headPips = h("span", { class: "ph-pips", "aria-hidden": "true" });
     this.headStatus = h("span", { class: "ph-status" });
+    this.headRule = h("span", { class: "ph-rule" });
+    this.headRule.hidden = true;
     const caps = h("span", { class: "ph-caps" });
     caps.append(icon(["M4 20 12 4l8 16", "M8.5 14h7"]), icon(["M3 11 12 4l9 7", "M5.5 9.5V20h13V9.5"], 13, 2.1), this.headTitle, this.headPips);
     const grab = h("span", { class: "ph-grab", title: "Tenir ici pour déplacer la fenêtre (double-clic : zoom)" });
@@ -144,6 +161,7 @@ export class TerminalPane {
       h("span", { class: "ph-bracket l" }),
       h("span", { class: "ph-dith" }),
       caps,
+      this.headRule,
       h("span", { class: "ph-dith" }),
       grab,
       h("span", { class: "ph-dith soft" }),
@@ -180,8 +198,10 @@ export class TerminalPane {
       " ←↓↑→ hjkl · w b · 0 $ · g G · v sélection · V lignes · y copier · / chercher · Échap",
     );
     this.copyHint.hidden = true;
+    this.hintBar = h("div", { class: "copy-hint hint-bar" });
+    this.hintBar.hidden = true;
     this.ready = new Promise((r) => (this.markReady = r));
-    this.el = h("div", { class: "pane", "data-pane": String(this.id) }, this.head, termHost, this.badge, resize, this.copyHint);
+    this.el = h("div", { class: "pane", "data-pane": String(this.id) }, this.head, termHost, this.badge, resize, this.copyHint, this.hintBar);
     // Apparition façon Hyprland (la classe est retirée à la fin de l'animation).
     this.el.classList.add("anim-in");
     this.el.addEventListener("animationend", (e) => {
@@ -239,6 +259,15 @@ export class TerminalPane {
         e.preventDefault();
         return false;
       }
+      if (this.hints) {
+        if (e.type === "keydown") this.hintKey(e);
+        e.preventDefault();
+        return false;
+      }
+      if (e.type === "keydown" && this.ghostText && this.acceptGhost(e)) {
+        e.preventDefault();
+        return false;
+      }
       if (e.type !== "keydown") return true;
       return !this.host.handleKey(e);
     });
@@ -250,8 +279,14 @@ export class TerminalPane {
           void ipc.writeSessionBinary(this.sessionId, Array.from(d, (c) => c.charCodeAt(0) & 0xff));
         }
       }),
+      // Les étiquettes ne suivent pas le texte : elles disparaissent s'il bouge.
+      this.term.onScroll(() => this.exitHintMode()),
+      this.term.onCursorMove(() => this.queueGhost()),
+      this.term.onWriteParsed(() => this.queueGhost()),
+      this.term.onResize(() => this.exitHintMode()),
       this.term.onTitleChange((t) => {
         this.title = t;
+        this.applyRules();
         this.host.onPaneChanged(this);
       }),
       // Copie à la sélection : on attend que la souris s'arrête, sinon chaque
@@ -275,10 +310,20 @@ export class TerminalPane {
       }),
       this.term.parser.registerOscHandler(133, (data) => {
         const r = parseOsc133(data);
+        if (r?.kind === "input") {
+          const b = this.term.buffer.active;
+          this.inputStart = { x: b.cursorX, y: b.baseY + b.cursorY };
+          sharedHistory.refresh();
+          this.queueGhost();
+          return true;
+        }
         if (r) {
+          this.inputStart = null;
+          this.hideGhost();
           this.lastExit = r.code;
           this.markReady();
           const done = this.blocks.onPrompt(r.code);
+          this.applyRules();
           if (done) this.host.onCommandDone(this, done);
           this.host.onPaneChanged(this);
         }
@@ -288,6 +333,7 @@ export class TerminalPane {
 
     this.el.addEventListener("mousedown", () => {
       if (this.copy) this.exitCopyMode();
+      if (this.hints) this.exitHintMode();
       this.host.onPaneFocus(this);
     });
     this.term.textarea?.addEventListener("focus", () => this.host.onPaneFocus(this));
@@ -405,7 +451,17 @@ export class TerminalPane {
       }
       return;
     }
-    if (d === "\r") this.blocks.onEnter();
+    if (d === "\r") {
+      this.blocks.onEnter();
+      if (this.inputStart) sharedHistory.add(this.typedText() ?? this.blocks.runningCommand ?? "", this.cwd);
+      this.inputStart = null;
+      this.hideGhost();
+      this.applyRules();
+      window.setTimeout(() => {
+        this.blocks.refreshCommand();
+        this.applyRules();
+      }, 150);
+    }
     if (this.sessionId != null) void ipc.writeSession(this.sessionId, d);
     this.host.onTyped(this, d);
   }
@@ -418,7 +474,10 @@ export class TerminalPane {
   /** Envoie du texte brut au shell (diffusion depuis une autre fenêtre, disposition nommée). */
   send(data: string): void {
     if (this.sessionId != null && !this.exited) {
-      if (data.endsWith("\r")) this.blocks.onEnter(data.length > 1 ? data.slice(0, -1) : undefined);
+      if (data.endsWith("\r")) {
+        this.blocks.onEnter(data.length > 1 ? data.slice(0, -1) : undefined);
+        this.applyRules();
+      }
       void ipc.writeSession(this.sessionId, data);
     }
   }
@@ -433,6 +492,25 @@ export class TerminalPane {
     if (p.startsWith("~")) return p; // dossier personnel Windows : rien de mieux à faire
     if (this.cwd?.startsWith("/")) return `${root}${this.cwd.replace(/\//g, "\\")}\\${p.replace(/^\.\//, "").replace(/\//g, "\\")}`;
     return p;
+  }
+
+  /** Texte d'une ligne du tampon et colonne de chaque caractère (les caractères larges prennent 2 cases). */
+  private lineCells(y: number): { text: string; cols: number[] } | null {
+    const line = this.term.buffer.active.getLine(y);
+    if (!line) return null;
+    let text = "";
+    const cols: number[] = [];
+    for (let x = 0; x < line.length; x++) {
+      const cell = line.getCell(x);
+      if (!cell) break;
+      if (cell.getWidth() === 0) continue;
+      const ch = cell.getChars() || " ";
+      for (let i = 0; i < ch.length; i++) {
+        text += ch[i];
+        cols.push(x);
+      }
+    }
+    return { text, cols };
   }
 
   private registerLinks(): void {
@@ -451,21 +529,9 @@ export class TerminalPane {
     this.disposables.push(
       this.term.registerLinkProvider({
         provideLinks: (y, callback) => {
-          const line = this.term.buffer.active.getLine(y - 1);
-          if (!line) return callback(undefined);
-          // Texte et colonne de chaque caractère (les caractères larges prennent 2 cases).
-          let text = "";
-          const cols: number[] = [];
-          for (let x = 0; x < line.length; x++) {
-            const cell = line.getCell(x);
-            if (!cell) break;
-            if (cell.getWidth() === 0) continue;
-            const ch = cell.getChars() || " ";
-            for (let i = 0; i < ch.length; i++) {
-              text += ch[i];
-              cols.push(x);
-            }
-          }
+          const cells = this.lineCells(y - 1);
+          if (!cells) return callback(undefined);
+          const { text, cols } = cells;
           const found = findLinks(text);
           if (!found.length) return callback(undefined);
           const make = (f: Found, target: string) => ({
@@ -510,6 +576,224 @@ export class TerminalPane {
     } else ipc.openUrl(uri).catch((err) => this.host.notice(String(err), "error"));
   }
 
+  // ---------------------------------------------------- suggestions grisées
+
+  /** Texte tapé depuis la fin du prompt, si le curseur est au bout ; sinon null. */
+  private typedText(): string | null {
+    const st = this.inputStart;
+    const b = this.term.buffer.active;
+    if (!st || b.type !== "normal") return null;
+    const cy = b.baseY + b.cursorY;
+    if (cy < st.y || cy - st.y > 8) return null;
+    let text = "";
+    for (let y = st.y; y <= cy; y++) {
+      const line = b.getLine(y);
+      if (!line) return null;
+      const from = y === st.y ? st.x : 0;
+      const to = y === cy ? b.cursorX : this.term.cols;
+      text += line.translateToString(false, from, to);
+    }
+    // Du texte après le curseur : on édite au milieu de la ligne, pas de suggestion.
+    const after = b.getLine(cy)?.translateToString(true, b.cursorX) ?? "";
+    return after.trim() ? null : text;
+  }
+
+  private queueGhost(): void {
+    if (!this.inputStart || this.ghostQueued) {
+      if (!this.inputStart && this.ghostText) this.hideGhost();
+      return;
+    }
+    this.ghostQueued = true;
+    requestAnimationFrame(() => {
+      this.ghostQueued = false;
+      this.renderGhost();
+    });
+  }
+
+  private renderGhost(): void {
+    const typed = this.copy || this.hints ? null : this.typedText();
+    const rest = typed == null ? null : suggestFor(typed, sharedHistory.items, this.cwd);
+    const b = this.term.buffer.active;
+    const room = this.term.cols - b.cursorX;
+    if (!rest || room < 2 || b.viewportY !== b.baseY) return this.hideGhost();
+    const screen = this.term.element?.querySelector<HTMLElement>(".xterm-screen");
+    if (!screen) return;
+    if (!this.ghost) {
+      this.ghost = h("span", { class: "ghost-suggest", "aria-hidden": "true" });
+      screen.parentElement?.append(this.ghost);
+    }
+    const cw = screen.clientWidth / this.term.cols;
+    const ch = screen.clientHeight / this.term.rows;
+    const t = this.theme(this.host.config());
+    const g = this.ghost;
+    g.textContent = rest.length > room ? `${rest.slice(0, room - 1)}…` : rest;
+    Object.assign(g.style, {
+      left: `${screen.offsetLeft + b.cursorX * cw}px`,
+      top: `${screen.offsetTop + b.cursorY * ch}px`,
+      height: `${ch}px`,
+      lineHeight: `${ch}px`,
+      fontFamily: this.term.options.fontFamily ?? "",
+      fontSize: `${this.term.options.fontSize}px`,
+      color: t.syntax.comment ?? t.terminal.bright_black,
+    });
+    // Une fois la police posée : chaque caractère prend exactement une case.
+    g.style.letterSpacing = `${cw - this.charWidth(g)}px`;
+    this.ghostText = rest;
+  }
+
+  /** Largeur naturelle d'un caractère de la police (pour caler la suggestion sur la grille). */
+  private charW = 0;
+  private charWidth(g: HTMLElement): number {
+    if (!this.charW) {
+      const probe = h("span", { style: "position:absolute;visibility:hidden;white-space:pre;letter-spacing:0" }, "MMMMMMMMMM");
+      probe.style.fontFamily = g.style.fontFamily;
+      probe.style.fontSize = g.style.fontSize;
+      document.body.append(probe);
+      this.charW = probe.getBoundingClientRect().width / 10;
+      probe.remove();
+    }
+    return this.charW;
+  }
+
+  private hideGhost(): void {
+    this.ghostText = "";
+    this.ghost?.remove();
+    this.ghost = null;
+  }
+
+  /** → ou Fin : toute la suggestion ; Ctrl+→ ou Alt+F : le mot suivant. */
+  private acceptGhost(e: KeyboardEvent): boolean {
+    const all = (e.key === "ArrowRight" || e.key === "End") && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey;
+    const word = (e.key === "ArrowRight" && e.ctrlKey && !e.altKey) || (e.altKey && !e.ctrlKey && e.code === "KeyF");
+    if (!all && !word) return false;
+    const text = all ? this.ghostText : firstWord(this.ghostText);
+    this.hideGhost();
+    if (this.sessionId != null && !this.exited) {
+      void ipc.writeSession(this.sessionId, text);
+      this.host.onTyped(this, text);
+    }
+    return true;
+  }
+
+  // ----------------------------------------------------------- mode hints
+
+  get hinting(): boolean {
+    return this.hints != null;
+  }
+
+  /** Étiquette chaque URL, chemin, hash, IP… visible ; les lettres tapées choisissent. */
+  async enterHintMode(): Promise<void> {
+    if (this.hints) return this.exitHintMode();
+    if (this.copy) this.exitCopyMode();
+    const b = this.term.buffer.active;
+    const rows = Array.from({ length: this.term.rows }, (_, i) => this.lineCells(b.viewportY + i) ?? { text: "", cols: [] });
+    let found = findHints(rows.map((r) => r.text));
+    // Les chemins ne sont gardés que s'ils existent (comme les liens au Ctrl+clic).
+    const paths = found.filter((m) => m.kind === "path");
+    if (paths.length) {
+      const wsl = !!wslRoot(this.profile);
+      const res = await ipc.resolvePaths(wsl ? null : this.cwd, paths.map((p) => this.hostPath(p.target))).catch(() => paths.map(() => null));
+      const ok = new Set(paths.filter((_, i) => res[i]));
+      paths.forEach((p, i) => (p.target = res[i] ?? p.target));
+      found = found.filter((m) => m.kind !== "path" || ok.has(m));
+    }
+    if (!found.length) {
+      this.host.notice("Rien à étiqueter à l'écran (liens, chemins, hash, IP…)");
+      return;
+    }
+    const screen = this.term.element?.querySelector<HTMLElement>(".xterm-screen");
+    if (!screen) return;
+    const cw = screen.clientWidth / this.term.cols;
+    const ch = screen.clientHeight / this.term.rows;
+    const layer = h("div", { class: "hint-layer" });
+    layer.style.left = `${screen.offsetLeft}px`;
+    layer.style.top = `${screen.offsetTop}px`;
+    layer.style.width = `${screen.clientWidth}px`;
+    layer.style.height = `${screen.clientHeight}px`;
+    const names = labels(found.length);
+    const items = found.map((m, i) => {
+      const cols = rows[m.row].cols;
+      const x0 = cols[m.start] ?? 0;
+      const x1 = (cols[m.end - 1] ?? x0) + 1;
+      const mark = h("span", { class: `hint-mark k-${m.kind}` });
+      Object.assign(mark.style, { left: `${x0 * cw}px`, top: `${m.row * ch}px`, width: `${(x1 - x0) * cw}px`, height: `${ch}px` });
+      const tag = h("span", { class: "hint-tag" }, names[i]);
+      Object.assign(tag.style, { left: `${x0 * cw}px`, top: `${m.row * ch}px`, height: `${ch}px`, lineHeight: `${ch}px` });
+      const el = h("span", {}, mark, tag);
+      layer.append(el);
+      return { m, label: names[i], el };
+    });
+    screen.parentElement?.append(layer);
+    this.hints = { items, typed: "", action: "copy", layer };
+    this.el.classList.add("hint-mode");
+    this.hintBar.hidden = false;
+    this.renderHintBar();
+  }
+
+  exitHintMode(): void {
+    if (!this.hints) return;
+    this.hints.layer.remove();
+    this.hints = null;
+    this.el.classList.remove("hint-mode");
+    this.hintBar.hidden = true;
+  }
+
+  private renderHintBar(): void {
+    const st = this.hints;
+    if (!st) return;
+    this.hintBar.replaceChildren(
+      h("b", {}, "HINTS"),
+      `${st.items.length} élément${st.items.length > 1 ? "s" : ""} · lettres : `,
+      h("b", { class: "hint-action" }, ACTION_LABEL[st.action]),
+      " · Tab : changer d'action · Maj+lettres : ouvrir · Échap",
+    );
+    for (const it of st.items) {
+      const match = it.label.startsWith(st.typed);
+      it.el.hidden = !match;
+      const tag = it.el.querySelector<HTMLElement>(".hint-tag");
+      if (tag && match) tag.replaceChildren(h("i", {}, st.typed), it.label.slice(st.typed.length));
+    }
+  }
+
+  private hintKey(e: KeyboardEvent): void {
+    const st = this.hints!;
+    const k = e.key;
+    if (["Shift", "Control", "Alt", "Meta"].includes(k)) return;
+    if (k === "Escape") return this.exitHintMode();
+    if (k === "Tab") {
+      st.action = HINT_ACTIONS[(HINT_ACTIONS.indexOf(st.action) + (e.shiftKey ? HINT_ACTIONS.length - 1 : 1)) % HINT_ACTIONS.length];
+      return this.renderHintBar();
+    }
+    if (k === "Backspace") {
+      st.typed = st.typed.slice(0, -1);
+      return this.renderHintBar();
+    }
+    if (!/^[a-zA-Z]$/.test(k) || e.ctrlKey || e.metaKey || e.altKey) return;
+    const typed = st.typed + k.toLowerCase();
+    const left = st.items.filter((it) => it.label.startsWith(typed));
+    if (!left.length) return; // lettre sans étiquette : ignorée
+    st.typed = typed;
+    const hit = left.find((it) => it.label === typed);
+    if (!hit) return this.renderHintBar();
+    const action = e.shiftKey ? "open" : st.action;
+    this.exitHintMode();
+    this.useHint(hit.m, action);
+  }
+
+  private useHint(m: HintMatch, action: HintAction): void {
+    if (action === "open" && canOpen(m.kind)) {
+      const done = m.kind === "url" ? ipc.openUrl(m.target) : ipc.openPath(m.target, m.line, m.col);
+      done.catch((err) => this.host.notice(String(err), "error"));
+      return;
+    }
+    if (action === "insert") {
+      this.write(m.text);
+      return;
+    }
+    this.host.copy(m.text);
+    this.host.notice(action === "open" ? `Copié (ne s'ouvre pas) : ${m.text}` : `Copié : ${m.text}`);
+  }
+
   // ----------------------------------------------------------- mode copie
 
   get copying(): boolean {
@@ -518,6 +802,7 @@ export class TerminalPane {
 
   enterCopyMode(): void {
     if (this.copy) return this.exitCopyMode();
+    this.exitHintMode();
     const b = this.term.buffer.active;
     this.copy = { cur: { x: b.cursorX, y: b.baseY + b.cursorY }, anchor: null, lines: false };
     this.el.classList.add("copy-mode");
@@ -531,6 +816,8 @@ export class TerminalPane {
     this.term.clearSelection();
     this.el.classList.remove("copy-mode");
     this.copyHint.hidden = true;
+    this.hintBar = h("div", { class: "copy-hint hint-bar" });
+    this.hintBar.hidden = true;
     this.ready = new Promise((r) => (this.markReady = r));
     this.term.scrollToBottom();
   }
@@ -601,17 +888,58 @@ export class TerminalPane {
 
   private setCwd(p: string): void {
     this.cwd = p;
+    this.applyRules();
     this.host.onPaneChanged(this);
   }
 
+  // ------------------------------------------------- règles de fenêtres
+
+  /** Profil, dossier, commande en cours, titre et hôte SSH de la fenêtre. */
+  facts(): PaneFacts {
+    const command = this.blocks.runningCommand;
+    const ssh = this.profile?.kind === "ssh" ? sshHostOf(this.profile.args) : sshHostOfCommand(command);
+    return { profile: this.profile?.id ?? null, cwd: this.cwd, command, title: this.title, ssh };
+  }
+
+  /** Recalcule les effets ; vrai si le thème ou la taille du texte changent. */
+  private updateRules(cfg: Config): boolean {
+    const fx = ruleEffects(cfg.rules ?? [], this.facts());
+    const key = JSON.stringify(fx);
+    if (key === this.rulesKey) return false;
+    const deep = fx.theme !== this.rules.theme || fx.font_size !== this.rules.font_size;
+    this.rules = fx;
+    this.rulesKey = key;
+    const st = this.el.style;
+    this.el.classList.toggle("rule-border", !!fx.border);
+    this.el.classList.toggle("rule-tint", !!fx.tint);
+    if (fx.border) st.setProperty("--rule-border", fx.border);
+    else st.removeProperty("--rule-border");
+    if (fx.tint) st.setProperty("--rule-tint", fx.tint);
+    else st.removeProperty("--rule-tint");
+    st.opacity = fx.opacity != null ? String(fx.opacity) : "";
+    this.headRule.hidden = !fx.label;
+    this.headRule.textContent = fx.label ?? "";
+    this.headRule.title = fx.names.length ? `Règle${fx.names.length > 1 ? "s" : ""} : ${fx.names.join(", ")}` : "";
+    return deep;
+  }
+
+  /** Les faits ont changé (commande lancée ou finie, dossier, titre). */
+  applyRules(): void {
+    const cfg = this.host.config();
+    if (this.updateRules(cfg)) this.applyConfig(cfg);
+  }
+
   private theme(cfg: Config): Theme {
-    const id = this.profile?.theme ?? cfg.appearance.theme;
+    const ruled = this.rules.theme && cfg.themes[this.rules.theme] ? this.rules.theme : null;
+    const id = ruled ?? this.profile?.theme ?? cfg.appearance.theme;
     return cfg.themes[id] ?? cfg.themes[cfg.appearance.theme];
   }
 
   applyConfig(cfg: Config): void {
+    this.updateRules(cfg);
+    this.charW = 0;
     const t = this.theme(cfg);
-    const base = this.profile?.font_size ?? cfg.appearance.font.size;
+    const base = this.rules.font_size ?? this.profile?.font_size ?? cfg.appearance.font.size;
     const o = this.term.options;
     o.theme = xtermTheme(t);
     o.fontFamily = cfg.appearance.font.family;
@@ -624,7 +952,7 @@ export class TerminalPane {
     o.scrollback = cfg.main.general.scrollback;
     o.theme = { ...xtermTheme(t), overviewRulerBorder: "transparent" };
     // Thème propre au profil : le fond du panneau suit ce thème.
-    if (this.profile?.theme && cfg.themes[this.profile.theme]) {
+    if (t !== cfg.themes[cfg.appearance.theme]) {
       const bg = t.terminal.background;
       const a = effectiveOpacity(cfg, t);
       const n = Number.parseInt(bg.slice(1, 7), 16);
@@ -700,6 +1028,8 @@ export class TerminalPane {
   }
 
   dispose(): void {
+    this.exitHintMode();
+    this.hideGhost();
     this.resizeObserver.disconnect();
     clearTimeout(this.resizeTimer);
     clearTimeout(this.copyTimer);

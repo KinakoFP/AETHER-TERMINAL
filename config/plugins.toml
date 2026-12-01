@@ -15,7 +15,7 @@
 #   aejump     « j motif » va dans le dossier fréquent qui correspond (façon zoxide)
 #   aefind     recherche floue : fichiers, historique, dossiers (façon fzf)
 #   aesuggest  suggestion grisée tirée de l'historique, → pour accepter
-#   aefiles    explorateur en 3 colonnes ; le shell suit le dossier en sortant
+#   aefiles    fonctions aefm (gestionnaire de fichiers) et aefiles ; le shell suit le dossier en sortant
 #   aehist     historique enrichi (dossier, code, durée) façon atuin : Ctrl+R
 #              l'ouvre à la place de l'historique simple ; « aehist --stats »
 #   aenote     notes et tâches par projet, rappelées en entrant dans le dossier

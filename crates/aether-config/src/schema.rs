@@ -253,7 +253,7 @@ pub enum PluginId {
     Aefind,
     /// Suggestion grisée tirée de l'historique.
     Aesuggest,
-    /// `aefiles` change le dossier du shell en sortant.
+    /// `aefm` (et son ancien nom `aefiles`) change le dossier du shell en sortant.
     Aefiles,
     /// Historique enrichi (dossier, code, durée) ; Ctrl+R l'ouvre.
     Aehist,
@@ -752,6 +752,80 @@ impl Default for Animations {
     }
 }
 
+// -------------------------------------------------------------- rules.toml
+
+/// Règles de fenêtres, façon `windowrule` de Hyprland : quand une fenêtre
+/// correspond aux conditions, ses effets s'appliquent (les suivants l'emportent).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct RulesFile {
+    pub rule: Vec<WindowRule>,
+}
+
+/// Conditions : expressions régulières (sans casse) ; une expression invalide
+/// est cherchée telle quelle. Toutes celles indiquées doivent correspondre.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct WindowRule {
+    pub name: String,
+    pub enabled: bool,
+    /// Identifiant du profil (`pwsh`, `wsl-ubuntu`, `ssh-serveur`…).
+    pub profile: Option<String>,
+    /// Dossier courant.
+    pub cwd: Option<String>,
+    /// Commande en cours d'exécution.
+    pub command: Option<String>,
+    /// Titre de la fenêtre (envoyé par le shell ou le programme).
+    pub title: Option<String>,
+    /// Hôte SSH (profil SSH ou commande `ssh` en cours).
+    pub ssh: Option<String>,
+
+    /// Bordure de la fenêtre.
+    pub border: Option<String>,
+    /// Voile coloré sur le fond.
+    pub tint: Option<String>,
+    /// Étiquette dans l'en-tête (`PROD`, `docker`…).
+    pub label: Option<String>,
+    /// Thème du terminal.
+    pub theme: Option<String>,
+    /// Opacité de la fenêtre, 0.2 à 1.
+    pub opacity: Option<f32>,
+    /// Taille du texte.
+    pub font_size: Option<f32>,
+    /// Demander avant de fermer la fenêtre.
+    pub confirm_close: Option<bool>,
+    /// Notifier à la fin de chaque commande, même courte.
+    pub notify: Option<bool>,
+}
+
+impl Default for WindowRule {
+    fn default() -> Self {
+        Self {
+            name: String::new(),
+            enabled: true,
+            profile: None,
+            cwd: None,
+            command: None,
+            title: None,
+            ssh: None,
+            border: None,
+            tint: None,
+            label: None,
+            theme: None,
+            opacity: None,
+            font_size: None,
+            confirm_close: None,
+            notify: None,
+        }
+    }
+}
+
+impl WindowRule {
+    pub fn has_condition(&self) -> bool {
+        [&self.profile, &self.cwd, &self.command, &self.title, &self.ssh].iter().any(|c| c.as_deref().is_some_and(|s| !s.trim().is_empty()))
+    }
+}
+
 // ------------------------------------------------------------ layouts.toml
 
 /// Dispositions nommées : un espace prêt à l'emploi (fenêtres, dossiers, commandes).
@@ -1100,6 +1174,7 @@ pub struct Config {
     pub plugins: PluginsFile,
     pub fetch: FetchFile,
     pub layouts: Vec<LayoutDef>,
+    pub rules: Vec<WindowRule>,
     pub themes: BTreeMap<String, Theme>,
 }
 

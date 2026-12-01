@@ -153,6 +153,34 @@ pub(crate) fn validate(c: &Config, errors: &mut Vec<ConfigError>) {
         }
     }
 
+    // rules.toml
+    let f = "rules.toml";
+    for (i, r) in c.rules.iter().enumerate() {
+        let label = if r.name.is_empty() { format!("règle n°{}", i + 1) } else { format!("règle « {} »", r.name) };
+        if !r.has_condition() {
+            errors.push(ConfigError::new(f, format!("{label} : au moins une condition (profile, cwd, command, title ou ssh)")));
+        }
+        for (k, v) in [("border", &r.border), ("tint", &r.tint)] {
+            if v.as_deref().is_some_and(|c| !is_hex_color(c)) {
+                errors.push(ConfigError::new(f, format!("{label} : {k} doit être une couleur #rrggbb")));
+            }
+        }
+        if let Some(o) = r.opacity {
+            range(errors, f, &format!("{label} : opacity"), o, 0.2, 1.0);
+        }
+        if let Some(s) = r.font_size {
+            range(errors, f, &format!("{label} : font_size"), s, 6.0, 72.0);
+        }
+        if r.label.as_deref().is_some_and(|l| l.chars().count() > 16) {
+            errors.push(ConfigError::new(f, format!("{label} : label de 16 caractères au plus")));
+        }
+        if let Some(t) = &r.theme {
+            if !c.themes.contains_key(t) {
+                errors.push(ConfigError::new(f, format!("{label} : thème « {t} » introuvable")));
+            }
+        }
+    }
+
     // layouts.toml
     let f = "layouts.toml";
     let mut layout_ids = HashSet::new();

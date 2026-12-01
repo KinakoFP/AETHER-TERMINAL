@@ -46,6 +46,8 @@ export class CommandBlocks {
   private list: Block[] = [];
   private current: Block | null = null;
   private nav: number | null = null;
+  /** La commande en cours a été envoyée par Aether (texte exact connu). */
+  private given = false;
 
   constructor(
     private term: Terminal,
@@ -65,6 +67,11 @@ export class CommandBlocks {
     return null;
   }
 
+  /** Commande en cours d'exécution (null : au prompt). */
+  get runningCommand(): string | null {
+    return this.current?.start ? this.current.command || null : null;
+  }
+
   get running(): boolean {
     return !!this.current?.start;
   }
@@ -80,7 +87,19 @@ export class CommandBlocks {
     const b = this.current;
     b.start = this.term.registerMarker(0);
     b.command = command?.trim() || stripPrompt(this.lineText(buf.baseY + buf.cursorY));
+    this.given = !!command?.trim();
     b.startedAt = performance.now();
+  }
+
+  /**
+   * Relit la commande en cours sur sa ligne : à l'appui sur Entrée, l'écho des
+   * derniers caractères tapés (SSH, frappe rapide) n'est pas toujours arrivé.
+   */
+  refreshCommand(): void {
+    const b = this.current;
+    if (!b?.start || this.given || !alive(b.start)) return;
+    const c = stripPrompt(this.lineText(b.start.line));
+    if (c) b.command = c;
   }
 
   /** OSC 133;D : la commande en cours est finie, un nouveau prompt commence. */

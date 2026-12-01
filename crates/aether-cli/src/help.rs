@@ -83,26 +83,31 @@ pub const ENTRIES: &[Entry] = &[
         note: "Le nom « {j} » se change dans plugins.toml ([aejump] command). Il faut d'abord être passé dans un dossier pour qu'il soit connu.",
     },
     Entry {
-        names: &["aefiles", "files", "explorateur"],
-        label: "aefiles",
+        names: &["aefm", "aefiles", "files", "fichiers", "explorateur"],
+        label: "aefm",
         group: Group::Move,
         kind: "commande",
         needs: Needs::Always,
-        short: "Explorateur au clavier en 3 colonnes ; « q » te laisse dans le dossier choisi.",
-        what: "Parcourt les dossiers comme ranger ou yazi : dossier parent à gauche, dossier courant au milieu, aperçu du fichier ou du dossier sélectionné à droite. En quittant avec « q », ton shell se retrouve dans le dossier où tu étais arrivé.",
-        usage: &[("Ouvrir dans le dossier courant", "aefiles"), ("Ouvrir ailleurs", "aefiles C:\\Users\\moi\\Documents")],
+        short: "Gestionnaire de fichiers au clavier : copier, couper, coller, renommer, corbeille, aperçu ; « q » te laisse dans le dossier choisi.",
+        what: "Parcourt et organise les fichiers comme ranger ou yazi : dossier parent à gauche, dossier courant au milieu, aperçu à droite (texte numéroté, contenu d'un dossier, image dans Aether). On marque plusieurs éléments, on les copie ou les déplace, on renomme, on crée, on met à la corbeille, on filtre et on trie, on pose des signets et on lance une commande dans le dossier. En quittant avec « q », ton shell se retrouve dans le dossier où tu étais arrivé. « aefiles » est son ancien nom et marche toujours.",
+        usage: &[("Ouvrir dans le dossier courant", "aefm"), ("Ouvrir ailleurs", "aefm C:\\Users\\moi\\Documents"), ("Toutes les touches", "aefm --help")],
         keys: &[
-            ("↑ ↓ ou j k", "choisir"),
-            ("→ l Entrée", "entrer dans le dossier"),
-            ("← h Retour", "remonter au parent"),
-            ("g / G", "début / fin de la liste"),
-            ("PgPréc PgSuiv", "page par page"),
-            (".", "afficher / cacher les fichiers cachés"),
-            ("~", "aller au dossier personnel"),
+            ("h j k l / flèches", "se déplacer, entrer, remonter"),
+            ("Entrée / o", "entrer, ou ouvrir le fichier avec son application"),
+            ("Espace · Ctrl+A", "marquer · tout marquer"),
+            ("y · x · p", "copier · couper · coller ici"),
+            ("r · a", "renommer · créer (« nom/ » = dossier)"),
+            ("d · D", "corbeille · supprimer définitivement (confirmé)"),
+            ("/", "filtrer la liste en tapant"),
+            ("s · S", "trier (nom, taille, date, type) · inverser"),
+            ("m<lettre> · '<lettre>", "poser un signet · y aller"),
+            ("e · :", "éditer dans le terminal · lancer une commande ici"),
+            (". · ~ · -", "fichiers cachés · dossier personnel · dossier précédent"),
+            ("?", "toutes les touches"),
             ("q", "quitter ET aller dans ce dossier"),
-            ("Échap", "quitter sans changer de dossier"),
+            ("Échap", "annuler (marques, filtre), puis quitter sans bouger"),
         ],
-        note: "Le changement de dossier en sortant nécessite le plugin aefiles (activé par défaut dans plugins.toml).",
+        note: "Le changement de dossier en sortant nécessite le plugin aefiles de plugins.toml (activé par défaut), qui installe les fonctions aefm et aefiles.",
     },
     Entry {
         names: &["aefind", "find-files", "fzf"],
@@ -158,9 +163,9 @@ pub const ENTRIES: &[Entry] = &[
         needs: Needs::Suggest,
         short: "Accepte la fin de commande proposée en gris (tirée de ton historique).",
         what: "Pendant que tu tapes, la suite la plus probable d'après ton historique s'affiche en gris. Flèche droite (ou Fin) l'accepte ; continuer à taper l'ignore.",
-        usage: &[("Accepter la suggestion entière", "→"), ("Accepter mot par mot (PowerShell)", "Ctrl+→")],
+        usage: &[("Accepter la suggestion entière", "→ ou Fin"), ("Accepter mot par mot", "Ctrl+→ ou Alt+F")],
         keys: &[],
-        note: "PowerShell (PSReadLine 2.1+), Fish et Zsh (avec zsh-autosuggestions). Bash ne sait pas l'afficher.",
+        note: "PowerShell (PSReadLine 2.1+) et Fish nativement ; Zsh avec zsh-autosuggestions, sinon une version intégrée ; Bash : c'est Aether qui l'affiche, d'après l'historique d'aehist (d'abord les commandes lancées dans le même dossier).",
     },
     // --------------------------------------------------- lire et travailler
     Entry {
@@ -316,6 +321,30 @@ pub const ENTRIES: &[Entry] = &[
         what: "Règle l'aspect de la fenêtre sans toucher au thème : mode classique (barre d'onglets) ou bureau en tuiles (façon Hyprland), style des panneaux (verre, néon, contour…), transparence, espacement, barres.",
         usage: &[("Ouvrir", "Ctrl+Shift+A"), ("Plus / moins transparent", "Ctrl+Alt+↑ / Ctrl+Alt+↓")],
         keys: &[],
+        note: "Onglets Dispositions (éditeur de grilles et démarrage) et Règles (effets automatiques par fenêtre).",
+    },
+    Entry {
+        names: &["regles", "rules", "windowrule"],
+        label: "Règles",
+        group: Group::Style,
+        kind: "fenêtre d'Aether",
+        needs: Needs::Always,
+        short: "Règles de fenêtres : bordure, étiquette, thème… selon l'hôte SSH, la commande ou le dossier.",
+        what: "Comme les windowrule de Hyprland : une fenêtre connectée en SSH à un serveur « prod » peut se border de rouge avec une étiquette PROD et demander avant de fermer ; un « npm run dev » peut devenir plus transparent et notifier à chaque fin de commande ; un dossier client peut changer de thème. Les effets disparaissent dès que la fenêtre ne correspond plus.",
+        usage: &[("Ouvrir l'éditeur", "Ctrl+Shift+A, onglet Règles"), ("À la main", "rules.toml dans le dossier de configuration")],
+        keys: &[],
+        note: "Conditions : profile, cwd, command, title, ssh (texte ou expression régulière). Effets : border, tint, label, theme, opacity, font_size, confirm_close, notify.",
+    },
+    Entry {
+        names: &["hints", "indices", "etiquettes"],
+        label: "Ctrl+Shift+H",
+        group: Group::Work,
+        kind: "raccourci d'Aether",
+        needs: Needs::Always,
+        short: "Mode hints : des lettres sur chaque lien, chemin, hash, IP visible ; les taper copie l'élément.",
+        what: "Comme les hints de kitty : URL, chemins de fichiers (avec ligne), hash git, adresses IP, e-mails, UUID et grands nombres visibles reçoivent une ou deux lettres. Taper les lettres copie l'élément, Maj+lettres l'ouvre (navigateur, éditeur à la bonne ligne), Tab passe en mode « insérer dans la ligne de commande ».",
+        usage: &[("Activer", "Ctrl+Shift+H")],
+        keys: &[("lettres", "copier"), ("Maj+lettres", "ouvrir"), ("Tab", "copier → insérer → ouvrir"), ("Retour arrière", "effacer une lettre"), ("Échap", "sortir")],
         note: "",
     },
     Entry {
@@ -565,7 +594,7 @@ pub const PAGES: &[Page] = &[
             ("Récursivement, par motif", "Get-ChildItem -Recurse -Filter *.toml"),
             ("Les plus gros fichiers", "Get-ChildItem -Recurse | Sort-Object Length -Descending | Select-Object -First 10"),
             ("Unix : liste détaillée", "ls -lah"),
-            ("Plus visuel : explorateur", "aefiles"),
+            ("Plus visuel : gestionnaire de fichiers", "aefm"),
         ],
     },
     Page {
@@ -749,7 +778,7 @@ mod tests {
         assert!(find_page("Get-ChildItem").is_some());
         let r = search("dossier");
         assert!(r.iter().any(|e| e.names[0] == "aejump"));
-        assert!(r.iter().any(|e| e.names[0] == "aefiles"));
+        assert!(r.iter().any(|e| e.names[0] == "aefm"));
         assert!(search("").is_empty());
     }
 

@@ -87,10 +87,12 @@ export const ACTION_IDS = [
   "block.copy.output",
   "block.select.output",
   "copy.mode",
+  "hints.mode",
   "wallpaper.pick",
   "wallpaper.theme",
   "layout.save",
   "layout.editor",
+  "rules.editor",
 ] as const;
 
 export type ActionId = (typeof ACTION_IDS)[number];

@@ -7,6 +7,7 @@
 
 mod autostart;
 mod extras;
+mod rules;
 mod startup;
 mod session_env;
 mod logger;
@@ -617,6 +618,8 @@ pub fn run() {
             startup::apply_window_now,
             startup::save_layout,
             startup::delete_layout,
+            rules::save_rules,
+            extras::history_commands,
         ])
         .build(tauri::generate_context!())
         .expect("échec du démarrage de l'application");

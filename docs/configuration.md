@@ -19,7 +19,10 @@ Aether/
 │   ├── animations.toml    animations de l'interface
 │   ├── keybindings.toml   raccourcis
 │   ├── profiles.toml      profils de shell
-│   └── plugins.toml       plugins lancés au démarrage
+│   ├── plugins.toml       plugins lancés au démarrage
+│   ├── layouts.toml       dispositions (grilles, commandes, démarrage)
+│   ├── fetch.toml         aefetch
+│   └── rules.toml         règles de fenêtres
 ├── themes/custom/         vos thèmes (.toml)
 ├── backups/               sauvegardes automatiques avant modification
 └── logs/aether.log        journal (sans saisie ni sortie de terminal)
@@ -374,6 +377,45 @@ command = "npm run dev"
 Une grille doit pouvoir se découper en divisions successives (comme avec
 Alt+D) : quatre fenêtres imbriquées « en moulinet » sont refusées, avec un
 message qui le dit.
+
+## rules.toml
+
+Règles de fenêtres, façon `windowrule` de Hyprland : quand une fenêtre
+correspond aux conditions, les effets s'appliquent tout seuls, et
+disparaissent quand elle ne correspond plus (fin de la commande, `cd`…).
+
+**Éditeur** : Ctrl+Shift+A › onglet **Règles** (ou palette › « Règles de
+fenêtres »). Liste à gauche (l'ordre est la priorité : la dernière règle
+l'emporte), modèles prêts (Production SSH, Conteneurs, Serveur de dev,
+Éditeur), conditions et effets, aperçu, et la liste des fenêtres ouvertes qui
+correspondent **en ce moment**. Rien n'est écrit avant « Enregistrer ».
+
+```toml
+[[rule]]
+name = "Production"
+ssh = "prod"              # hôte SSH : profil SSH ou commande « ssh … » en cours
+border = "#f38ba8"        # bordure
+tint = "#f38ba8"          # voile coloré sur le fond
+label = "PROD"            # étiquette dans l'en-tête
+confirm_close = true      # demander avant de fermer
+
+[[rule]]
+name = "Serveur de dev"
+command = "npm (run )?dev|vite"   # commande en cours
+opacity = 0.85
+notify = true             # notifier à la fin de chaque commande, même courte
+
+[[rule]]
+cwd = "projets[\\/]client"   # dossier courant
+theme = "catppuccin-latte"     # thème du terminal
+font_size = 15
+```
+
+Conditions : `profile`, `cwd`, `command`, `title`, `ssh` — expressions
+régulières sans distinction de casse (un texte simple marche aussi ; une
+expression invalide est cherchée telle quelle). Toutes celles indiquées
+doivent correspondre, et il en faut au moins une. `enabled = false` désactive
+une règle sans la supprimer.
 
 ## keybindings.toml
 

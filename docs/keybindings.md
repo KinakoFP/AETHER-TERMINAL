@@ -62,6 +62,8 @@ Alt+1…9 est aussi l'argument numérique de Readline et PSReadLine, et Alt+D
 | `block.prev` / `block.next` | Ctrl+↑ / Ctrl+↓ | Remonter à la commande précédente / suivante (blocs de commandes) |
 | `block.copy.output` | Ctrl+Shift+O | Copier la sortie de la dernière commande |
 | `block.select.output` | — | Sélectionner la sortie de la dernière commande |
+| `hints.mode` | Ctrl+Shift+H | **Mode hints** façon kitty : chaque URL, chemin, hash git, IP, e-mail, UUID ou grand nombre visible reçoit une ou deux lettres. Les taper **copie** l'élément ; Maj+lettres **ouvre** (navigateur, éditeur à la ligne) ; Tab change l'action (copier → insérer dans la ligne → ouvrir) ; Retour arrière efface une lettre ; Échap sort |
+| `rules.editor` | — | Règles de fenêtres (panneau Apparence › Règles) |
 | `copy.mode` | Ctrl+Shift+Espace | **Mode copie au clavier** façon vi : ←↓↑→ ou hjkl, w b e, 0 ^ $, g G, H M L, Ctrl+U/D, `v` sélection, `V` lignes, `y` ou Entrée copie, `/` cherche, Échap sort |
 | `wallpaper.pick` / `wallpaper.theme` | — | Choisir une image de fond / créer un thème à ses couleurs |
 | `palette.toggle` | Ctrl+Shift+P | Palette de commandes |

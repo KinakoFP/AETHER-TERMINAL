@@ -28,15 +28,15 @@ dans Bash, Zsh et Fish avec la ligne d'[intégration](shell-integration.md).
 |---|---|---|---|---|---|
 | `aejump` | `j motif` va dans le dossier fréquent qui correspond, `ji` pour choisir dans la liste (façon zoxide). Les dossiers sont notés à chaque prompt dans `data/jump.tsv`. `aejump list`, `aejump remove` | ✅ | ✅ | ✅ | ✅ |
 | `aefind` | Ctrl+T insère un fichier, Ctrl+R remplace la ligne par une commande de l'historique, Alt+C va dans un dossier (façon fzf) | ✅ | ✅ | ✅ | ✅ |
-| `aesuggest` | Fin de commande proposée en gris d'après l'historique, → pour accepter | ✅ PSReadLine 2.1+ | ⬜ impossible en Bash | ✅ si zsh-autosuggestions est installé | ✅ natif |
-| `aefiles` | Explorateur en 3 colonnes (h j k l, `.` fichiers cachés) ; `q` quitte **et le shell va dans le dossier** ; Échap quitte sans bouger | ✅ | ✅ | ✅ | ✅ |
+| `aesuggest` | Fin de commande proposée en gris d'après l'historique (d'abord celles lancées dans ce dossier) ; → ou Fin l'accepte, Ctrl+→ / Alt+F mot par mot | ✅ PSReadLine 2.1+ | ✅ dessinée par Aether (historique aehist + commandes de la session) | ✅ zsh-autosuggestions s'il est installé, sinon intégrée | ✅ natif |
+| `aefiles` | Installe **`aefm`** (et son ancien nom `aefiles`) : `q` quitte **et le shell va dans le dossier** ; Échap quitte sans bouger. Voir [aefm](#aefm--gestionnaire-de-fichiers) | ✅ | ✅ | ✅ | ✅ |
 | `aehist` | Historique enrichi façon atuin : chaque commande est retenue avec son dossier, son code de sortie, sa durée et le shell (`data/history.tsv`). **Ctrl+R** ouvre `aehist` à la place de l'historique simple : Tab restreint à ce dossier, ce shell ou aux échecs. `aehist stats`, `aehist list`, `aehist import pwsh` reprend l'historique existant. Une commande qui commence par une espace n'est pas retenue | ✅ | ✅ (sans durée) | ✅ | ✅ |
 | `aenote` | En entrant dans un projet qui a des notes ouvertes, un rappel s'affiche au-dessus du prompt | ✅ | ✅ | ✅ | ✅ |
 
 Les raccourcis et le nom de `j` se changent dans `plugins.toml` :
 
 ```toml
-enabled = ["aejump", "aefind", "aesuggest", "aefiles", "aehist", "aenote"]
+enabled = ["aejump", "aefind", "aesuggest", "aefiles", "aehist", "aenote"]   # aefiles = fonctions aefm et aefiles
 
 [aefind]
 files = "ctrl+t"     # ctrl+lettre ou alt+lettre, "" pour aucun
@@ -46,6 +46,34 @@ folders = "alt+c"
 [aejump]
 command = "j"
 ```
+
+## aefm — gestionnaire de fichiers
+
+Trois colonnes façon yazi / ranger : dossier parent, dossier courant, aperçu
+(texte numéroté, contenu d'un dossier, **image** dans Aether). `?` affiche
+toutes les touches, `aefm --help` aussi.
+
+| Touches | Effet |
+|---|---|
+| h j k l, flèches | se déplacer, entrer, remonter |
+| Entrée, o | entrer dans un dossier / ouvrir un fichier avec son application |
+| g G, PgPréc PgSuiv | début, fin, page |
+| ~ − | dossier personnel, dossier précédent |
+| Espace, Ctrl+A | marquer un élément / tout marquer (les commandes agissent sur les éléments marqués, sinon sur celui sous le curseur) |
+| y x p | copier, couper, coller ici (jamais d'écrasement : `rapport (2).txt`) |
+| r | renommer (le curseur se place avant l'extension) |
+| a | créer un fichier ; `nom/` crée un dossier, `a/b/c.txt` crée les dossiers intermédiaires |
+| d | mettre à la **corbeille** (confirmation o / n) |
+| D | supprimer **définitivement** (confirmation) |
+| / | filtrer en tapant ; Entrée garde le filtre, Échap l'enlève |
+| s S | trier par nom, taille, date, type ; inverser |
+| . | fichiers cachés |
+| m + lettre, ' + lettre | poser un signet sur ce dossier, y aller (gardés dans `data/aefm-marks.tsv`) |
+| e | éditer dans le terminal (`$VISUAL`, `$EDITOR`, sinon nano / Notepad) |
+| : | lancer une commande dans ce dossier, puis revenir |
+| R | relire le dossier |
+| q | quitter et aller dans ce dossier |
+| Échap | enlever les marques, puis le filtre, vider le presse-papiers, puis quitter sans bouger |
 
 ## Au démarrage
 

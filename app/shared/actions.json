@@ -328,6 +328,10 @@
     "title": "Mode copie au clavier (façon vi)"
   },
   {
+    "id": "hints.mode",
+    "title": "Mode hints : étiqueter les liens, chemins, hash, IP… à l'écran pour les copier au clavier"
+  },
+  {
     "id": "wallpaper.pick",
     "title": "Choisir une image de fond…"
   },
@@ -342,5 +346,9 @@
   {
     "id": "layout.editor",
     "title": "Éditeur de dispositions (fenêtres, divisions, commandes, démarrage)"
+  },
+  {
+    "id": "rules.editor",
+    "title": "Règles de fenêtres (bordure, étiquette, thème selon l'hôte SSH, la commande, le dossier)"
   }
 ]

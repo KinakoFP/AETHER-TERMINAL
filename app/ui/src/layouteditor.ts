@@ -50,7 +50,7 @@ const SUGGESTIONS: [string, string][] = [
   ["aesys", "moniteur"],
   ["aeproc", "processus"],
   ["aegit", "git"],
-  ["aefiles", "fichiers"],
+  ["aefm", "fichiers"],
   ["aehist stats", "historique"],
   ["aenote", "notes"],
 ];

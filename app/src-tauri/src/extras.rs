@@ -298,3 +298,86 @@ mod tests {
         assert!(check_wallpaper("/nope/x.png").unwrap_err().contains("introuvable"));
     }
 }
+
+// ------------------------------------------------------------- suggestions
+
+/// Une commande de l'historique d'aehist, pour les suggestions grisées.
+#[derive(serde::Serialize, Debug, PartialEq)]
+pub struct HistItem {
+    pub command: String,
+    pub cwd: String,
+}
+
+fn unescape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut it = s.chars();
+    while let Some(c) = it.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match it.next() {
+            Some('t') => out.push('\t'),
+            Some('n') => out.push('\n'),
+            Some(o) => out.push(o),
+            None => out.push('\\'),
+        }
+    }
+    out
+}
+
+/// Commandes de data/history.tsv (format d'aehist), de la plus récente à la
+/// plus ancienne, sans doublon (même commande dans le même dossier).
+pub fn parse_history(text: &str, limit: usize) -> Vec<HistItem> {
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for line in text.lines().rev() {
+        let f: Vec<&str> = line.splitn(6, '\t').collect();
+        if f.len() < 6 {
+            continue;
+        }
+        let command = unescape(f[5]);
+        // Les commandes sur plusieurs lignes ne se suggèrent pas.
+        if command.trim().is_empty() || command.contains('\n') || command.len() > 500 {
+            continue;
+        }
+        let cwd = unescape(f[4]);
+        if seen.insert((command.clone(), cwd.clone())) {
+            out.push(HistItem { command, cwd });
+            if out.len() >= limit {
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// Historique pour les suggestions grisées de l'interface (Bash n'en a pas).
+#[tauri::command]
+pub fn history_commands(state: State<'_, AppState>) -> Vec<HistItem> {
+    let file = state.paths.root.join("data").join("history.tsv");
+    // Seule la fin du fichier compte : on évite de lire 8 Mo à chaque fois.
+    let text = match std::fs::read(&file) {
+        Ok(b) => {
+            let start = b.len().saturating_sub(1024 * 1024);
+            let s = String::from_utf8_lossy(&b[start..]).into_owned();
+            if start > 0 { s.split_once('\n').map(|(_, r)| r.to_string()).unwrap_or_default() } else { s }
+        }
+        Err(_) => return Vec::new(),
+    };
+    parse_history(&text, 5000)
+}
+
+#[cfg(test)]
+mod history_tests {
+    use super::*;
+
+    #[test]
+    fn history_newest_first_without_duplicates() {
+        let t = "1\t0\t5\tbash\t/a\tls -la\n2\t0\t5\tbash\t/a\tgit status\n3\t1\t5\tbash\t/a\tls -la\n4\t\t0\tzsh\t/b\techo a\\tb\n5\tx\n";
+        let h = parse_history(t, 10);
+        let got: Vec<(&str, &str)> = h.iter().map(|i| (i.command.as_str(), i.cwd.as_str())).collect();
+        assert_eq!(got, [("echo a\tb", "/b"), ("ls -la", "/a"), ("git status", "/a")]);
+        assert_eq!(parse_history(t, 1).len(), 1);
+    }
+}

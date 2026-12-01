@@ -77,6 +77,18 @@ impl Screen {
         queue!(self.out, terminal::Clear(terminal::ClearType::All))
     }
 
+    /// Rend le terminal au shell (pour lancer un éditeur, une commande…).
+    pub fn suspend(&mut self) -> io::Result<()> {
+        execute!(self.out, cursor::Show, terminal::LeaveAlternateScreen)?;
+        terminal::disable_raw_mode()
+    }
+
+    /// Reprend le plein écran après [`Screen::suspend`].
+    pub fn resume(&mut self) -> io::Result<()> {
+        terminal::enable_raw_mode()?;
+        execute!(self.out, terminal::EnterAlternateScreen, cursor::Hide, terminal::Clear(terminal::ClearType::All))
+    }
+
     pub fn show_cursor_at(&mut self, x: u16, y: u16) -> io::Result<()> {
         queue!(self.out, cursor::MoveTo(x, y), cursor::Show)
     }

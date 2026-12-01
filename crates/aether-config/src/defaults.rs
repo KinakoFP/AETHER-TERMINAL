@@ -14,6 +14,7 @@ pub const CONFIG_FILES: &[(&str, &str)] = &[
     ("plugins.toml", include_str!("../../../config/plugins.toml")),
     ("layouts.toml", include_str!("../../../config/layouts.toml")),
     ("fetch.toml", include_str!("../../../config/fetch.toml")),
+    ("rules.toml", include_str!("../../../config/rules.toml")),
 ];
 
 /// (chemin relatif dans `themes/`, contenu) des thèmes intégrés.

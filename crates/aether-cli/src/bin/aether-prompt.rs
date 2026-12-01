@@ -55,7 +55,7 @@ fn main() -> ExitCode {
                     .then(|| sibling("aefind"))
                     .flatten()
                     .map(|b| (b, [pl.aefind.files.clone(), find_history, pl.aefind.folders.clone()])),
-                files: pl.has(PluginId::Aefiles).then(|| sibling("aefiles")).flatten(),
+                files: pl.has(PluginId::Aefiles).then(|| sibling("aefm")).flatten(),
                 suggest: pl
                     .has(PluginId::Aesuggest)
                     .then(|| theme.syntax.comment.clone().unwrap_or_else(|| theme.terminal.bright_black.clone())),

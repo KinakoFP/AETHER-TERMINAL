@@ -196,7 +196,27 @@ export interface Config {
   keybindings: { keys: string; action: string }[];
   profiles: { auto_detect: boolean; ssh_detect: boolean };
   layouts: LayoutDef[];
+  rules: WindowRule[];
   themes: Record<string, Theme>;
+}
+
+/** Règle de fenêtre (rules.toml). */
+export interface WindowRule {
+  name: string;
+  enabled: boolean;
+  profile: string | null;
+  cwd: string | null;
+  command: string | null;
+  title: string | null;
+  ssh: string | null;
+  border: string | null;
+  tint: string | null;
+  label: string | null;
+  theme: string | null;
+  opacity: number | null;
+  font_size: number | null;
+  confirm_close: boolean | null;
+  notify: boolean | null;
 }
 
 export interface Profile {

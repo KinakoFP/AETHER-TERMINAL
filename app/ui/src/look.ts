@@ -5,11 +5,12 @@
 
 import type { LookValue } from "./ipc";
 import { LayoutEditor, type LayoutEditorHost } from "./layouteditor";
+import { RulesEditor, type RulesEditorHost } from "./ruleseditor";
 import { effectiveEffect, effectiveOpacity, effectiveStyle, isTiling } from "./theme";
 import type { Arrangement, Config, MonitorInfo, StartPosition, Theme } from "./types";
 import { h } from "./ui";
 
-export interface LookHost extends LayoutEditorHost {
+export interface LookHost extends LayoutEditorHost, RulesEditorHost {
   config(): Config;
   currentTheme(): Theme;
   setLooks(entries: [string, LookValue][], label?: string): Promise<void>;
@@ -24,6 +25,8 @@ export interface LookHost extends LayoutEditorHost {
   applyWindowNow(): Promise<void>;
   saveLayoutDialog(): Promise<void>;
 }
+
+export type LookPage = "settings" | "layouts" | "rules";
 
 const START_WINDOWS: [string, string][] = [
   ["default", "Par défaut"],
@@ -120,11 +123,13 @@ export class LookPanel {
   private scrollTop = 0;
   private screens: MonitorInfo[] = [];
   /** Page affichée : les réglages, ou l'éditeur de dispositions. */
-  private page: "settings" | "layouts" = "settings";
+  private page: LookPage = "settings";
   private editor: LayoutEditor;
+  private rulesEditor: RulesEditor;
 
   constructor(private host: LookHost) {
     this.editor = new LayoutEditor(host);
+    this.rulesEditor = new RulesEditor(host);
   }
 
   get open(): boolean {
@@ -146,7 +151,7 @@ export class LookPanel {
     };
   }
 
-  show(page: "settings" | "layouts" = "settings", layout?: string): void {
+  show(page: LookPage = "settings", layout?: string): void {
     this.page = page;
     if (layout) this.editor.select(layout);
     if (this.overlay) {
@@ -604,6 +609,7 @@ export class LookPanel {
         [
           ["settings", "Réglages"],
           ["layouts", "Dispositions"],
+          ["rules", "Règles"],
         ] as const
       ).map(([id, label]) => {
         const b = h("button", { type: "button", class: `lk-page${this.page === id ? " on" : ""}`, role: "tab", "aria-selected": String(this.page === id) }, label);
@@ -649,6 +655,16 @@ export class LookPanel {
         this.editor.render(host);
       }
       panel.querySelector(".lk-sub")!.textContent = "Fenêtres, divisions et commandes de chaque disposition";
+      reset.hidden = true;
+    } else if (this.page === "rules") {
+      // Page « Règles » : effets automatiques selon l'hôte SSH, la commande, le dossier…
+      const body = panel.querySelector(".lk-body");
+      if (body) {
+        const host = h("div", { class: "lk-body le-host" });
+        body.replaceWith(host);
+        this.rulesEditor.render(host);
+      }
+      panel.querySelector(".lk-sub")!.textContent = "Bordure, voile, étiquette, thème… selon l'hôte SSH, la commande ou le dossier";
       reset.hidden = true;
     }
   }

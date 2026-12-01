@@ -1,0 +1,54 @@
+# AETHER — règles de fenêtres (façon « windowrule » de Hyprland)
+#
+# Quand une fenêtre correspond aux conditions d'une règle, ses effets
+# s'appliquent tout seuls ; ils disparaissent quand elle ne correspond plus
+# (fin de la commande, changement de dossier…). Si plusieurs règles
+# correspondent, chacune ajoute ses effets et la dernière l'emporte.
+#
+# Modifiable aussi dans Ctrl+Shift+A › Règles.
+#
+# Conditions (toutes celles indiquées doivent correspondre). Ce sont des
+# expressions régulières sans distinction de casse ; un texte simple marche
+# aussi (« prod » trouve « srv-prod-01 ») :
+#   profile        identifiant du profil (pwsh, cmd, wsl-ubuntu, ssh-serveur…)
+#   cwd            dossier courant
+#   command        commande en cours d'exécution
+#   title          titre de la fenêtre
+#   ssh            hôte SSH (profil SSH ou commande « ssh » en cours)
+#
+# Effets :
+#   border         couleur de la bordure (#rrggbb)
+#   tint           voile coloré sur le fond (#rrggbb)
+#   label          étiquette dans l'en-tête (16 caractères au plus)
+#   theme          thème du terminal (un id de thème)
+#   opacity        opacité de la fenêtre, 0.2 à 1
+#   font_size      taille du texte
+#   confirm_close  demander avant de fermer
+#   notify         notifier à la fin de chaque commande, même courte
+#   enabled        false pour désactiver la règle sans la supprimer
+
+# Serveurs de production : impossible de les confondre.
+[[rule]]
+name = "Production"
+ssh = "prod"
+border = "#f38ba8"
+tint = "#f38ba8"
+label = "PROD"
+confirm_close = true
+
+# [[rule]]
+# name = "Conteneurs"
+# command = "^docker (run|exec|compose)"
+# border = "#89b4fa"
+# label = "docker"
+
+# [[rule]]
+# name = "Serveur de dev"
+# command = "npm (run )?dev|cargo watch|vite"
+# opacity = 0.85
+# notify = true
+
+# [[rule]]
+# name = "Projet client"
+# cwd = "projets[\\/]client"
+# theme = "catppuccin-latte"

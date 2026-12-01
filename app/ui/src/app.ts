@@ -39,6 +39,7 @@ import { themeFromImage } from "./wallpaper";
 import { LookPanel } from "./look";
 import { Palette, type PaletteItem } from "./palette";
 import { TerminalPane, type PaneHost } from "./pane";
+import type { PaneFacts } from "./rules";
 import { SearchBar } from "./search";
 import { Studio } from "./studio";
 import { applyAppearance, effectiveEffect, effectiveOpacity, isTiling } from "./theme";
@@ -404,17 +405,19 @@ export class App implements PaneHost {
   /** Longue commande finie hors de vue : notification (ou message si Aether est devant). */
   onCommandDone(pane: TerminalPane, done: Finished): void {
     const n = this.config().main.notifications;
-    if (n.long_command <= 0 || done.durationMs < n.long_command * 1000) return;
+    // Règle « notify » : toujours, même courte et même sous les yeux.
+    const forced = pane.rules.notify;
+    if (!forced && (n.long_command <= 0 || done.durationMs < n.long_command * 1000)) return;
     const tab = this.tabOf(pane);
     const seen = document.hasFocus() && tab === this.cur() && tab?.active === pane.id;
-    if (seen) return;
+    if (seen && !forced) return;
     const ok = done.code == null || done.code === 0;
     const what = done.command || "La commande";
     const title = `${ok ? "✓" : "✗"} ${what.length > 60 ? `${what.slice(0, 59)}…` : what}`;
     const where = tab === this.scratch ? "fenêtre spéciale" : `espace ${this.tabs.indexOf(tab!) + 1}`;
     const body = `${ok ? "Terminée" : `Échec (code ${done.code})`} en ${formatDuration(done.durationMs)} · ${where}${pane.cwd ? ` · ${pane.cwd}` : ""}`;
     if (!document.hasFocus()) ipc.notify(title, body).catch(() => {});
-    else if (n.when_focused) toast(`${title} — ${body}`, ok ? "success" : "error", 6000);
+    else if (n.when_focused || forced) toast(`${title} — ${body}`, ok ? "success" : "error", 6000);
   }
 
   /** Clic sur la barre d'un bloc de commande dans la marge. */
@@ -916,9 +919,11 @@ export class App implements PaneHost {
       if (p && b) p.blocks.selectOutput(b);
     },
     "copy.mode": () => this.activePane()?.enterCopyMode(),
+    "hints.mode": () => void this.activePane()?.enterHintMode(),
     "wallpaper.pick": () => this.pickWallpaper(),
     "layout.save": () => this.saveLayoutDialog(),
     "layout.editor": () => this.look.show("layouts"),
+    "rules.editor": () => this.look.show("rules"),
     "wallpaper.theme": () => this.themeFromWallpaper(),
   };
 
@@ -1085,6 +1090,12 @@ export class App implements PaneHost {
   async closePane(pane: TerminalPane, alreadyExited: boolean): Promise<void> {
     const tab = this.tabOf(pane);
     if (!tab) return;
+    // Règle « confirm_close » (serveur de production…) : on demande d'abord.
+    if (!alreadyExited && pane.alive && pane.rules.confirm_close) {
+      const what = pane.rules.label ? `« ${pane.rules.label} » ` : "";
+      const ok = await confirmDialog("Fermer cette fenêtre ?", `La fenêtre ${what}est protégée par une règle (${pane.rules.names.join(", ")}).`, "Fermer");
+      if (!ok) return;
+    }
     if (tab === this.scratch && tab.panes.size === 1) {
       pane.dispose();
       tab.view.remove();
@@ -1894,6 +1905,19 @@ export class App implements PaneHost {
 
   profiles(): Profile[] {
     return this.state.snapshot.profiles;
+  }
+
+  /** Panneau Apparence › Règles : les fenêtres ouvertes, pour voir ce qui correspond. */
+  paneFacts(): { label: string; facts: PaneFacts }[] {
+    const out: { label: string; facts: PaneFacts }[] = [];
+    this.tabs.forEach((tab, i) => {
+      for (const p of tab.panes.values()) {
+        const f = p.facts();
+        const what = f.ssh ? `ssh ${f.ssh}` : f.command ?? p.displayTitle;
+        out.push({ label: `Espace ${i + 1} · ${what}${f.cwd ? ` — ${f.cwd}` : ""}`, facts: f });
+      }
+    });
+    return out;
   }
 
   /** Éditeur de dispositions › Essayer : ferme le panneau et ouvre la disposition. */

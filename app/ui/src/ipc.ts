@@ -3,7 +3,7 @@
 
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { ConfigError, MonitorInfo, SpawnResult, StatePayload, Theme } from "./types";
+import type { ConfigError, MonitorInfo, SpawnResult, StatePayload, Theme, WindowRule } from "./types";
 
 export const getState = () => invoke<StatePayload>("get_state");
 export const reloadConfig = () => invoke<void>("reload_config");
@@ -74,6 +74,8 @@ export interface SavedWorkspace {
 export const saveLayout = (id: string, name: string, workspaces: SavedWorkspace[], startup: boolean, replace: string | null = null) =>
   invoke<void>("save_layout", { id, name, workspaces, startup, replace });
 export const deleteLayout = (id: string) => invoke<void>("delete_layout", { id });
+export const saveRules = (rules: WindowRule[]) => invoke<void>("save_rules", { rules });
+export const historyCommands = () => invoke<{ command: string; cwd: string }[]>("history_commands");
 
 export const onSessionExit = (cb: (p: { id: number; code: number | null }) => void): Promise<UnlistenFn> =>
   listen<{ id: number; code: number | null }>("session-exit", (e) => cb(e.payload));
