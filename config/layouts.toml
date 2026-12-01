@@ -1,6 +1,45 @@
 # Dispositions nommées : un espace prêt à l'emploi, ouvert depuis la palette
-# (Ctrl+Shift+P › « Disposition : … ») ou avec Alt+L.
+# (Ctrl+Shift+P › « Disposition : … »), avec Alt+L, ou au lancement d'Aether
+# (main.toml › [startup] layout, ou Ctrl+Shift+A › Démarrage).
 #
+# Le plus simple pour en créer une : arrangez vos fenêtres, lancez dans
+# chacune ce que vous voulez (aefetch, aematrix…), puis palette ›
+# « Enregistrer les espaces comme disposition… ».
+#
+# ── Avec une grille (le plus visuel) ─────────────────────────────────────
+# Chaque chaîne est une rangée, chaque mot une case ; un même nom sur
+# plusieurs cases = une seule fenêtre qui les couvre (en rectangle).
+#
+# [[layout]]
+# id = "accueil"
+# grid = [
+#   "fetch fetch m1 m2",       # en haut à droite : 4 fenêtres égales
+#   "fetch fetch m3 m4",
+#   "sys   sys   clock clock",
+#   "sys   sys   clock clock",
+# ]
+# columns = [1, 1, 1, 1]       # largeurs relatives (facultatif)
+# rows = [1, 1, 1, 1]          # hauteurs relatives (facultatif)
+#
+# [layout.cells]               # ce qui tourne dans chaque case (sinon un shell)
+# fetch = "aefetch"
+# m1 = "aematrix"
+# clock = "aeclock"
+# sys = { command = "aesys", cwd = "~", profile = "pwsh" }
+#
+# ── Plusieurs espaces d'un coup (Ctrl+1, Ctrl+2…) ────────────────────────
+# [[layout]]
+# id = "travail"
+# [[layout.workspace]]
+# name = "code"
+# grid = ["edit edit term", "edit edit logs"]
+# cells = { edit = "nvim .", logs = "npm run dev" }
+# [[layout.workspace]]
+# name = "système"
+# grid = ["a b"]
+# cells = { a = "aesys", b = "aeproc" }
+#
+# ── Avec une liste de fenêtres ───────────────────────────────────────────
 # [[layout]]
 # id = "dev"                      # minuscules, chiffres, - ou _
 # name = "Développement"
@@ -27,3 +66,22 @@ arrangement = "master"
 [[layout.pane]]
 
 [[layout.pane]]
+
+[[layout]]
+id = "accueil"
+name = "Accueil : aefetch, matrix ×4, système, horloge"
+grid = [
+  "fetch fetch m1 m2",
+  "fetch fetch m3 m4",
+  "sys   sys   clock clock",
+  "sys   sys   clock clock",
+]
+
+[layout.cells]
+fetch = "aefetch"
+m1 = "aematrix"
+m2 = "aematrix --color cyan"
+m3 = "aematrix --color magenta"
+m4 = "aematrix --color yellow"
+sys = "aesys"
+clock = "aeclock"

@@ -141,3 +141,20 @@ describe("dispositions", () => {
     expect(arranged(leaf(7), "columns")).toEqual(leaf(7));
   });
 });
+
+import { toGrid } from "../src/layout";
+
+describe("arbre → grille", () => {
+  it("quatre fenêtres égales dans le coin en haut à droite", () => {
+    // gauche | droite ; droite = (2×2) au-dessus d'une horloge
+    let t = splitPane(leaf(1), 1, 2, "row");
+    t = splitPane(t, 2, 3, "column"); // 2 en haut, 3 en bas
+    t = splitPane(t, 2, 4, "row");
+    t = splitPane(t, 2, 5, "column");
+    t = splitPane(t, 4, 6, "column");
+    const g = toGrid(t, (p) => `p${p}`);
+    expect(g.grid).toEqual(["p1 p2 p4", "p1 p5 p6", "p1 p3 p3"]);
+    expect(g.columns).toEqual([50, 25, 25]);
+    expect(g.rows).toEqual([25, 25, 50]);
+  });
+});

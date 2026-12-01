@@ -57,3 +57,24 @@ command = "auto"
 # code/cursor/zed/subl/notepad++, sinon {file} seul.
 # args = ["--goto", "{file}:{line}:{col}"]
 args = []
+
+[startup]
+# Comment s'ouvre Aether. Le plus simple : Ctrl+Shift+A › Démarrage.
+# (Lancer Aether avec Windows : [general] launch_at_startup = true.)
+#
+# Fenêtre : "default" (taille d'origine, centrée), "windowed" (taille et place
+# ci-dessous), "maximized" (agrandie) ou "fullscreen" (plein écran).
+window = "default"
+# Écran : 1 = écran principal, 2, 3… = les autres, de gauche à droite.
+monitor = 1
+# En "windowed" : taille en % de l'écran, et place ("center", "left", "right",
+# "top", "bottom", "top-left", "top-right", "bottom-left", "bottom-right").
+width = 70
+height = 75
+position = "center"
+# Disposition de layouts.toml ouverte au lancement (fenêtres, divisions,
+# commandes). "" = rouvrir la session précédente ([session] restore).
+layout = ""
+# true : ces réglages ne s'appliquent que quand Aether démarre avec Windows ;
+# lancé à la main, il garde sa taille d'origine et rouvre la session.
+only_at_boot = false

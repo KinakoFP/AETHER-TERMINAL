@@ -59,6 +59,12 @@ export class CommandBlocks {
     return null;
   }
 
+  /** Dernière commande lancée (en cours ou terminée), pour enregistrer une disposition. */
+  get lastCommand(): string | null {
+    for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].start && this.list[i].command) return this.list[i].command;
+    return null;
+  }
+
   get running(): boolean {
     return !!this.current?.start;
   }

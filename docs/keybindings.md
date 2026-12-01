@@ -54,6 +54,8 @@ Alt+1…9 est aussi l'argument numérique de Readline et PSReadLine, et Alt+D
 | `scratchpad.toggle` | Alt+² (Alt+\` en QWERTY) | **Fenêtre spéciale** : un terminal par-dessus tout, qui se cache aussitôt (comme le *special workspace* de Hyprland). Son shell continue de tourner quand elle est cachée |
 | `layout.cycle` | Alt+A | Disposition de l'espace : dwindle (arbre) → master (une grande + pile) → colonnes |
 | `layout.menu` | Alt+L | Ouvrir une disposition nommée de `layouts.toml` (fenêtres, dossiers, commandes) |
+| `layout.editor` | — | Éditeur visuel des dispositions (panneau Apparence › Dispositions) |
+| `layout.save` | — | Enregistrer les espaces ouverts comme disposition (place et taille de chaque fenêtre, dossier, commande), et en option l'ouvrir au lancement |
 | `group.toggle` | Alt+G | **Groupe à onglets** : la fenêtre suivante rejoint la case de la fenêtre active, en onglets ; Alt+G à nouveau défait le groupe. Aussi : tenir un en-tête et le lâcher sur un autre **avec Maj** |
 | `group.next` / `group.prev` | Alt+W / Alt+Shift+W | Onglet suivant / précédent du groupe |
 | `pane.broadcast.toggle` | Alt+Shift+B | Taper dans **toutes les fenêtres** de l'espace en même temps (bord orange tant que c'est actif) |

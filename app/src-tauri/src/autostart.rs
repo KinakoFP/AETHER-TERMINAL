@@ -14,7 +14,8 @@ pub fn set(on: bool) -> Result<(), String> {
         .0;
     if on {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        let cmd = format!("\"{}\"", exe.display());
+        // L'argument permet d'appliquer [startup] only_at_boot (lancement avec Windows).
+        let cmd = format!("\"{}\" {}", exe.display(), crate::startup::AUTOSTART_ARG);
         // Évite une écriture inutile à chaque rechargement.
         if run.get_value::<String, _>(VALUE).map(|v| v == cmd).unwrap_or(false) {
             return Ok(());

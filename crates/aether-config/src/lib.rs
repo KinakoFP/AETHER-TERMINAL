@@ -47,6 +47,36 @@ mod tests {
         (dir, paths)
     }
 
+    fn g(rows: &[&str]) -> Vec<String> {
+        rows.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn grids_become_split_trees() {
+        // En haut à gauche aefetch, en haut à droite 4 fenêtres égales, en bas deux fenêtres.
+        let t = grid_tree(&g(&["f f a b", "f f c d", "s s k k", "s s k k"]), &[], &[]).unwrap();
+        let GridNode::Split { dir, ratio, a, b } = &t else { panic!("{t:?}") };
+        assert_eq!((*dir, *ratio), ("row", 0.5));
+        let GridNode::Split { dir: "column", ratio, a: fa, .. } = a.as_ref() else { panic!("{a:?}") };
+        assert_eq!(*ratio, 0.5);
+        assert_eq!(fa.as_ref(), &GridNode::Cell { name: "f".into() });
+        let GridNode::Split { dir: "column", a: quad, .. } = b.as_ref() else { panic!("{b:?}") };
+        let GridNode::Split { dir: "row", ratio, .. } = quad.as_ref() else { panic!("{quad:?}") };
+        assert_eq!(*ratio, 0.5);
+        // Largeurs relatives.
+        let t = grid_tree(&g(&["a b c"]), &[1.0, 1.0, 2.0], &[]).unwrap();
+        let GridNode::Split { ratio, .. } = t else { panic!() };
+        assert_eq!(ratio, 0.25);
+    }
+
+    #[test]
+    fn bad_grids_are_explained() {
+        assert!(grid_tree(&g(&["a b", "a"]), &[], &[]).unwrap_err().contains("même nombre"));
+        assert!(grid_tree(&g(&["a b a"]), &[], &[]).unwrap_err().contains("rectangle"));
+        assert!(grid_tree(&g(&["a a b", "c d b", "c e e"]), &[], &[]).unwrap_err().contains("moulinet"));
+        assert!(grid_tree(&g(&["a b"]), &[1.0], &[]).unwrap_err().contains("columns"));
+    }
+
     #[test]
     fn appearance_wins_over_theme_for_opacity_and_effect() {
         let mut cfg = builtin();

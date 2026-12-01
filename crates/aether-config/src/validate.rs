@@ -91,6 +91,15 @@ pub(crate) fn validate(c: &Config, errors: &mut Vec<ConfigError>) {
         errors.push(ConfigError::new(f, "background.image : chemin invalide"));
     }
 
+    // main.toml › [startup]
+    let st = &c.main.startup;
+    range(errors, "main.toml", "startup.monitor", st.monitor, 1, 16);
+    range(errors, "main.toml", "startup.width", st.width, 20, 100);
+    range(errors, "main.toml", "startup.height", st.height, 20, 100);
+    if !st.layout.is_empty() && !c.layouts.iter().any(|l| l.id == st.layout) {
+        errors.push(ConfigError::new("main.toml", format!("startup.layout = \"{}\" : aucune disposition de ce nom dans layouts.toml", st.layout)));
+    }
+
     // main.toml (suite)
     range(errors, "main.toml", "notifications.long_command", c.main.notifications.long_command, 0, 86_400);
     let ed = &c.main.editor;
@@ -154,8 +163,32 @@ pub(crate) fn validate(c: &Config, errors: &mut Vec<ConfigError>) {
         } else if !layout_ids.insert(l.id.clone()) {
             errors.push(ConfigError::new(f, format!("{label} : id en double")));
         }
-        if l.pane.is_empty() || l.pane.len() > 9 {
-            errors.push(ConfigError::new(f, format!("{label} : 1 à 9 fenêtres ([[layout.pane]]) attendues")));
+        let has_grid = !l.grid.is_empty();
+        if l.workspace.is_empty() && !has_grid && (l.pane.is_empty() || l.pane.len() > 9) {
+            errors.push(ConfigError::new(f, format!("{label} : 1 à 9 fenêtres ([[layout.pane]]), une grille (grid) ou des espaces ([[layout.workspace]]) attendus")));
+        }
+        if l.workspace.len() > 9 {
+            errors.push(ConfigError::new(f, format!("{label} : 9 espaces au plus")));
+        }
+        let check_cells = |grid: &[String], cells: &std::collections::BTreeMap<String, Cell>, where_: &str, errors: &mut Vec<ConfigError>| {
+            for k in cells.keys() {
+                if !grid.iter().any(|r| r.split_whitespace().any(|n| n == k)) {
+                    errors.push(ConfigError::new(f, format!("{label}{where_} : la case « {k} » n'apparaît pas dans la grille")));
+                }
+            }
+            for c in cells.values() {
+                if c.command.as_deref().is_some_and(|cmd| cmd.contains(['\n', '\r']) || cmd.len() > 1000) {
+                    errors.push(ConfigError::new(f, format!("{label}{where_} : commande sur une seule ligne attendue")));
+                }
+            }
+        };
+        check_cells(&l.grid, &l.cells, "", errors);
+        for (i, w) in l.workspace.iter().enumerate() {
+            let where_ = format!(", espace {}", i + 1);
+            if w.grid.is_empty() && (w.pane.is_empty() || w.pane.len() > 9) {
+                errors.push(ConfigError::new(f, format!("{label}{where_} : une grille ou 1 à 9 fenêtres attendues")));
+            }
+            check_cells(&w.grid, &w.cells, &where_, errors);
         }
         for (j, p) in l.pane.iter().enumerate() {
             if let Some(cmd) = &p.command {

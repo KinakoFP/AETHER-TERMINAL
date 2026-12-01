@@ -3,7 +3,7 @@
 
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { ConfigError, SpawnResult, StatePayload, Theme } from "./types";
+import type { ConfigError, MonitorInfo, SpawnResult, StatePayload, Theme } from "./types";
 
 export const getState = () => invoke<StatePayload>("get_state");
 export const reloadConfig = () => invoke<void>("reload_config");
@@ -60,6 +60,20 @@ export async function wallpaper(): Promise<Uint8Array> {
   const r = await invoke<ArrayBuffer | number[]>("wallpaper");
   return r instanceof ArrayBuffer ? new Uint8Array(r) : Uint8Array.from(r);
 }
+
+// Démarrage : écrans, placement de la fenêtre, dispositions enregistrées.
+export const listMonitors = () => invoke<MonitorInfo[]>("list_monitors");
+export const applyWindowNow = () => invoke<void>("apply_window_now");
+export interface SavedWorkspace {
+  name: string;
+  grid: string[];
+  columns: number[];
+  rows: number[];
+  cells: Record<string, { command: string | null; cwd: string | null; profile: string | null }>;
+}
+export const saveLayout = (id: string, name: string, workspaces: SavedWorkspace[], startup: boolean, replace: string | null = null) =>
+  invoke<void>("save_layout", { id, name, workspaces, startup, replace });
+export const deleteLayout = (id: string) => invoke<void>("delete_layout", { id });
 
 export const onSessionExit = (cb: (p: { id: number; code: number | null }) => void): Promise<UnlistenFn> =>
   listen<{ id: number; code: number | null }>("session-exit", (e) => cb(e.payload));

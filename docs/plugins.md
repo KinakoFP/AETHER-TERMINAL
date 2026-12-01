@@ -13,6 +13,7 @@ actif.
 | `aethemes` | Choisir un thème (`aethemes config`) | écrit `appearance.toml` (avec sauvegarde) |
 | `aegit` | État git : Espace indexe, `a` tout, `c` valide, `p` pousse, `P` tire (façon lazygit) | lance `git` dans le dossier courant |
 | `aepeek fichier` | Fichier en couleurs, numéros de ligne, lignes modifiées marquées `+ ~ _` (façon bat) | lecture du fichier, `git diff` |
+| `aematrix` | Pluie de caractères façon Matrix aux couleurs du thème (`--color cyan`, `--speed 1-5`, `--density`, `--chars binaire`) ; Espace pause, `c` couleur, `q` quitte | aucun |
 | `aeproc` | Gestionnaire de processus : tri (Tab), filtre (tapez), arrêt (Suppr, confirmation). `aeproc --list` sans interface | lecture système, arrêt de processus sur demande |
 | `aenote` | Notes et tâches par projet : `aenote add …`, `aenote`, `aenote done 2`, `aenote rm 1`, `aenote clear`, `aenote edit`, `aenote all`, `-g` pour les notes globales | écrit `data/notes/` |
 | `aehelp` | Guide de tout Aether : chaque commande et à quoi elle sert, avec vos raccourcis réels. `aehelp aejump` détaille une commande, `aehelp raccourcis` liste tous les raccourcis, `aehelp git` (tar, ssh, docker…) donne des exemples hors ligne façon tldr, `aehelp mot` cherche partout | lecture de la configuration |

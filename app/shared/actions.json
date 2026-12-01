@@ -334,5 +334,13 @@
   {
     "id": "wallpaper.theme",
     "title": "Créer un thème aux couleurs de l'image de fond"
+  },
+  {
+    "id": "layout.save",
+    "title": "Enregistrer les espaces comme disposition… (démarrage, Alt+L)"
+  },
+  {
+    "id": "layout.editor",
+    "title": "Éditeur de dispositions (fenêtres, divisions, commandes, démarrage)"
   }
 ]

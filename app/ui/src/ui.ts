@@ -137,3 +137,43 @@ export function popupMenu(anchor: HTMLElement | { x: number; y: number }, items:
   document.body.append(menu);
   buttons[0]?.focus();
 }
+
+/**
+ * Boîte avec un formulaire (champs fournis par l'appelant). Entrée valide,
+ * Échap annule. Résout `true` si l'utilisateur valide.
+ */
+export function formDialog(title: string, content: Node, confirmLabel = "Valider", onOpen?: () => void): Promise<boolean> {
+  return new Promise((resolve) => {
+    const ok = h("button", { class: "btn primary" }, confirmLabel);
+    const cancel = h("button", { class: "btn" }, "Annuler");
+    const box = h("div", { class: "dialog wide", role: "dialog", "aria-modal": "true" }, h("h2", {}, title), content, h("div", { class: "dialog-actions" }, cancel, ok));
+    const overlay = h("div", { class: "overlay" }, box);
+    const prevFocus = document.activeElement as HTMLElement | null;
+    const close = (v: boolean) => {
+      overlay.remove();
+      document.removeEventListener("keydown", onKey, true);
+      prevFocus?.focus();
+      resolve(v);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        close(false);
+      } else if (e.key === "Enter" && (e.target as HTMLElement)?.tagName !== "BUTTON") {
+        e.preventDefault();
+        e.stopPropagation();
+        close(true);
+      }
+    };
+    ok.onclick = () => close(true);
+    cancel.onclick = () => close(false);
+    overlay.onmousedown = (e) => {
+      if (e.target === overlay) close(false);
+    };
+    document.addEventListener("keydown", onKey, true);
+    document.body.append(overlay);
+    if (onOpen) onOpen();
+    else ok.focus();
+  });
+}

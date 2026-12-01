@@ -96,12 +96,45 @@ export type StatusItem = "profile" | "cwd" | "exit" | "size" | "pid";
 
 export type Arrangement = "dwindle" | "master" | "columns";
 
-export interface LayoutDef {
-  id: string;
+export interface CellDef {
+  profile: string | null;
+  cwd: string | null;
+  command: string | null;
+}
+
+/** Arbre calculé par le backend depuis une grille de layouts.toml. */
+export type GridNode =
+  | { type: "cell"; name: string }
+  | { type: "split"; dir: "row" | "column"; ratio: number; a: GridNode; b: GridNode };
+
+export interface WorkspaceDef {
   name: string;
   arrangement: Arrangement | null;
   cwd: string | null;
-  pane: { profile: string | null; cwd: string | null; command: string | null }[];
+  pane: CellDef[];
+  grid: string[];
+  cells: Record<string, CellDef>;
+  tree: GridNode | null;
+}
+
+export interface LayoutDef extends WorkspaceDef {
+  id: string;
+  workspace: WorkspaceDef[];
+}
+
+export type StartWindow = "default" | "windowed" | "maximized" | "fullscreen";
+export type StartPosition = "center" | "left" | "right" | "top" | "bottom" | "top-left" | "top-right" | "bottom-left" | "bottom-right";
+
+export interface MonitorInfo {
+  index: number;
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  scale: number;
+  primary: boolean;
+  current: boolean;
 }
 
 export interface Config {
@@ -119,6 +152,15 @@ export interface Config {
     session: { restore: boolean };
     notifications: { long_command: number; when_focused: boolean };
     editor: { command: string; args: string[] };
+    startup: {
+      window: StartWindow;
+      monitor: number;
+      width: number;
+      height: number;
+      position: StartPosition;
+      layout: string;
+      only_at_boot: boolean;
+    };
   };
   appearance: {
     mode: "classic" | "tiling";
@@ -190,6 +232,7 @@ export interface StatePayload {
   platform: string;
   version: string;
   windows_build: number | null;
+  launched_at_boot: boolean;
 }
 
 export interface SpawnResult {

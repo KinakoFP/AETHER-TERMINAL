@@ -23,6 +23,7 @@ import {
   removePane,
   sanitize,
   showInStack,
+  toGrid,
   splitPane,
   swapPanes,
   ungroup,
@@ -33,6 +34,7 @@ import {
   type Rect,
 } from "./layout";
 import { formatDuration, type Block, type Finished } from "./blocks";
+import { slug } from "./gridedit";
 import { themeFromImage } from "./wallpaper";
 import { LookPanel } from "./look";
 import { Palette, type PaletteItem } from "./palette";
@@ -40,8 +42,15 @@ import { TerminalPane, type PaneHost } from "./pane";
 import { SearchBar } from "./search";
 import { Studio } from "./studio";
 import { applyAppearance, effectiveEffect, effectiveOpacity, isTiling } from "./theme";
-import type { Config, ConfigError, LayoutDef, StatePayload, Theme } from "./types";
-import { confirmDialog, h, infoDialog, popupMenu, toast } from "./ui";
+import type { CellDef, Config, ConfigError, GridNode, LayoutDef, MonitorInfo, Profile, StatePayload, Theme, WorkspaceDef } from "./types";
+import { confirmDialog, formDialog, h, infoDialog, popupMenu, toast } from "./ui";
+
+/** Nombre de cases d'un arbre de grille. */
+function countCells(n: GridNode): number {
+  return n.type === "cell" ? 1 : countCells(n.a) + countCells(n.b);
+}
+
+
 
 interface Tab {
   id: number;
@@ -204,8 +213,23 @@ export class App implements PaneHost {
     if (this.errors.length) {
       toast("Configuration invalide : valeurs par défaut utilisées. Voir la barre d'état.", "error", 6000);
     }
-    const restored = this.config().main.session.restore && (await this.restoreSession());
-    if (!restored) await this.newTab(null);
+    // Démarrage : la disposition choisie (main.toml › [startup] layout), sinon la session.
+    const st = this.config().main.startup;
+    const boot = !st.only_at_boot || this.state.launched_at_boot;
+    const startLayout = boot && st.layout ? this.config().layouts.find((l) => l.id === st.layout) : undefined;
+    let opened = false;
+    if (startLayout) {
+      try {
+        await this.openLayout(startLayout, true);
+        opened = this.tabs.length > 0;
+      } catch (e) {
+        toast(`Disposition de démarrage « ${st.layout} » : ${e}`, "error", 6000);
+      }
+    }
+    if (!opened) {
+      const restored = this.config().main.session.restore && (await this.restoreSession());
+      if (!restored) await this.newTab(null);
+    }
     this.sessionReady = true;
   }
 
@@ -362,8 +386,8 @@ export class App implements PaneHost {
       .catch(() => toast("Presse-papiers vide ou illisible", "info", 1500));
   }
 
-  notice(text: string, kind: "info" | "error" = "info"): void {
-    toast(text, kind, kind === "error" ? 5000 : 1800);
+  notice(text: string, kind: "info" | "error" | "success" = "info"): void {
+    toast(text, kind, kind === "error" ? 5000 : kind === "success" ? 3000 : 1800);
   }
 
   openSearch(pane: TerminalPane): void {
@@ -893,6 +917,8 @@ export class App implements PaneHost {
     },
     "copy.mode": () => this.activePane()?.enterCopyMode(),
     "wallpaper.pick": () => this.pickWallpaper(),
+    "layout.save": () => this.saveLayoutDialog(),
+    "layout.editor": () => this.look.show("layouts"),
     "wallpaper.theme": () => this.themeFromWallpaper(),
   };
 
@@ -1437,38 +1463,143 @@ export class App implements PaneHost {
       list.map((l) => ({
         group: "Disposition",
         label: l.name || l.id,
-        hint: `${l.pane.length} fenêtre${l.pane.length > 1 ? "s" : ""}${l.arrangement ? ` · ${l.arrangement}` : ""}`,
+        hint: `${App.layoutSize(l)} fenêtre${App.layoutSize(l) > 1 ? "s" : ""}${l.workspace.length > 1 ? ` · ${l.workspace.length} espaces` : ""}${l.id === this.config().main.startup.layout ? " · au démarrage" : ""}`,
         run: () => void this.openLayout(l),
       })),
       "Ouvrir une disposition…",
     );
   }
 
-  /** Ouvre une disposition nommée dans un nouvel espace, puis tape les commandes. */
-  async openLayout(def: LayoutDef): Promise<void> {
+  /** Nombre de fenêtres d'une disposition (tous espaces confondus). */
+  private static layoutSize(def: LayoutDef): number {
+    const one = (w: WorkspaceDef) => (w.tree ? countCells(w.tree) : Math.max(1, w.pane.length));
+    return def.workspace.length ? def.workspace.reduce((n, w) => n + one(w), 0) : one(def);
+  }
+
+  /**
+   * Ouvre une disposition nommée : un espace par [[layout.workspace]] (ou un
+   * seul), ses fenêtres selon la grille ou la liste, puis tape les commandes
+   * dès que chaque shell est prêt. `replace` : remplace tous les espaces
+   * ouverts (lancement d'Aether).
+   */
+  async openLayout(def: LayoutDef, replace = false): Promise<void> {
     this.hideScratch(false);
-    const specs = def.pane.length ? def.pane : [{ profile: null, cwd: null, command: null }];
-    const panes = specs.map((sp) => new TerminalPane(this, sp.profile, sp.cwd ?? def.cwd));
-    let root = leaf(panes[0].id);
-    for (let i = 1; i < panes.length; i++) root = splitPane(root, panes[i - 1].id, panes[i].id, i % 2 ? "row" : "column");
-    const tab = this.makeTab(root, panes, panes[0].id);
-    if (def.arrangement) tab.arrangement = def.arrangement;
-    this.tabs.push(tab);
-    this.workspace.append(tab.view);
-    this.selectTab(this.tabs.length - 1);
-    this.renderLayout(tab);
-    this.flashLabel(def.name || def.id);
-    await Promise.all(
-      panes.map(async (p, i) => {
-        await p.start();
-        const cmd = specs[i].command;
-        if (cmd) {
-          await p.whenReady();
-          p.send(`${cmd}\r`);
+    if (replace) {
+      for (const t of this.tabs) {
+        for (const p of t.panes.values()) p.dispose();
+        t.view.remove();
+      }
+      this.tabs = [];
+      this.activeTab = -1;
+    }
+    const spaces = def.workspace.length ? def.workspace : [def];
+    const first = this.tabs.length;
+    const starts: Promise<void>[] = [];
+    for (const ws of spaces) {
+      const built = this.buildWorkspace(ws, def.cwd);
+      this.tabs.push(built.tab);
+      this.workspace.append(built.tab.view);
+      starts.push(...built.panes.map(async ({ pane, command }) => {
+        await pane.start();
+        if (command) {
+          await pane.whenReady();
+          pane.send(`${command}\r`);
         }
-      }),
+      }));
+    }
+    this.selectTab(first);
+    for (const t of this.tabs.slice(first)) this.renderLayout(t);
+    this.flashLabel(def.name || def.id);
+    await Promise.all(starts);
+    this.activePane()?.focus();
+  }
+
+  /** Un espace d'une disposition : fenêtres et arbre de divisions. */
+  private buildWorkspace(ws: WorkspaceDef, cwd: string | null): { tab: Tab; panes: { pane: TerminalPane; command: string | null }[] } {
+    const made: { pane: TerminalPane; command: string | null }[] = [];
+    const make = (c: CellDef | undefined) => {
+      const pane = new TerminalPane(this, c?.profile ?? null, c?.cwd ?? ws.cwd ?? cwd);
+      made.push({ pane, command: c?.command ?? null });
+      return pane.id;
+    };
+    let root: LayoutNode;
+    if (ws.tree) {
+      const build = (n: GridNode): LayoutNode =>
+        n.type === "cell" ? leaf(make(ws.cells[n.name])) : { type: "split", dir: n.dir, ratio: clampRatio(n.ratio), a: build(n.a), b: build(n.b) };
+      root = build(ws.tree);
+    } else {
+      const specs = ws.pane.length ? ws.pane : [{ profile: null, cwd: null, command: null }];
+      const ids = specs.map((sp) => make(sp));
+      root = leaf(ids[0]);
+      for (let i = 1; i < ids.length; i++) root = splitPane(root, ids[i - 1], ids[i], i % 2 ? "row" : "column");
+    }
+    const tab = this.makeTab(root, made.map((m) => m.pane), made[0].pane.id);
+    // Une grille est une disposition exacte : pas de réarrangement automatique.
+    if (ws.tree) tab.arrangement = "dwindle";
+    else if (ws.arrangement) tab.arrangement = ws.arrangement;
+    return { tab, panes: made };
+  }
+
+  /** « Enregistrer les espaces comme disposition… » : nom, commandes, démarrage. */
+  async saveLayoutDialog(): Promise<void> {
+    const tabs = this.tabs.filter((t) => t.panes.size > 0);
+    if (!tabs.length) return;
+    const profiles = this.state.snapshot;
+    // Une ligne par fenêtre rangée : sa commande (la dernière lancée) est modifiable.
+    const rows: { tab: number; pane: TerminalPane; name: string; input: HTMLInputElement }[] = [];
+    tabs.forEach((t, ti) => {
+      paneOrder(t.root).forEach((id, pi) => {
+        const pane = t.panes.get(id)!;
+        const input = h("input", { type: "text", class: "sv-cmd", placeholder: "(shell seul)", value: pane.blocks.lastCommand ?? "" });
+        rows.push({ tab: ti, pane, name: `p${pi + 1}`, input });
+      });
+    });
+    const nameInput = h("input", { type: "text", class: "sv-name", placeholder: "Mon bureau", value: "" });
+    const startup = h("input", { type: "checkbox" });
+    startup.checked = true;
+    const list = h(
+      "div",
+      { class: "sv-list" },
+      ...tabs.map((t, ti) =>
+        h(
+          "div",
+          { class: "sv-space" },
+          h("strong", {}, tabs.length > 1 ? `Espace ${this.tabs.indexOf(t) + 1}` : "Fenêtres"),
+          ...rows
+            .filter((r) => r.tab === ti)
+            .map((r) => h("label", { class: "sv-row" }, h("span", { class: "sv-where" }, `${r.name.slice(1)} · ${this.headTitle(r.pane)}`), r.input)),
+        ),
+      ),
     );
-    panes[0].focus();
+    const body = h(
+      "div",
+      { class: "sv-body" },
+      h("label", { class: "sv-row" }, h("span", { class: "sv-where" }, "Nom"), nameInput),
+      h("p", { class: "sv-help" }, "Chaque fenêtre rouvrira à sa place et à sa taille, dans son dossier, avec la commande ci-dessous (la dernière lancée ; videz pour un simple shell)."),
+      list,
+      h("label", { class: "sv-check" }, startup, " Ouvrir cette disposition au lancement d'Aether"),
+    );
+    const ok = await formDialog("Enregistrer les espaces comme disposition", body, "Enregistrer", () => nameInput.focus());
+    if (!ok) return;
+    const name = nameInput.value.trim() || "Mon bureau";
+    const id = slug(name) || "bureau";
+    const workspaces: ipc.SavedWorkspace[] = tabs.map((t, ti) => {
+      const own = rows.filter((r) => r.tab === ti);
+      const names = new Map(own.map((r) => [r.pane.id, r.name]));
+      const g = toGrid(t.root, (p) => names.get(p) ?? `p${p}`);
+      const cells: ipc.SavedWorkspace["cells"] = {};
+      for (const r of own) {
+        const prof = r.pane.profile?.id && r.pane.profile.id !== profiles.default_profile ? r.pane.profile.id : null;
+        cells[r.name] = { command: r.input.value.trim() || null, cwd: r.pane.cwd, profile: prof };
+      }
+      return { name: "", ...g, cells };
+    });
+    try {
+      await ipc.saveLayout(id, name, workspaces, startup.checked);
+      toast(startup.checked ? `Disposition « ${name} » enregistrée : elle s'ouvrira au prochain lancement.` : `Disposition « ${name} » enregistrée (Alt+L pour l'ouvrir).`, "success", 4000);
+    } catch (e) {
+      toast(String(e), "error", 6000);
+    }
   }
 
   // ------------------------------------------------------------- session
@@ -1759,6 +1890,32 @@ export class App implements PaneHost {
 
   currentTheme(): Theme {
     return this.theme;
+  }
+
+  profiles(): Profile[] {
+    return this.state.snapshot.profiles;
+  }
+
+  /** Éditeur de dispositions › Essayer : ferme le panneau et ouvre la disposition. */
+  tryLayout(def: LayoutDef): void {
+    this.look.close();
+    void this.openLayout(def);
+  }
+
+  setStartupLayout(id: string): Promise<void> {
+    return ipc.setAppearance([["startup.layout", id]]);
+  }
+
+  confirm(title: string, body: string, label: string): Promise<boolean> {
+    return confirmDialog(title, body, label);
+  }
+
+  monitors(): Promise<MonitorInfo[]> {
+    return ipc.listMonitors().catch(() => []);
+  }
+
+  applyWindowNow(): Promise<void> {
+    return ipc.applyWindowNow().catch((e) => toast(String(e), "info", 4000));
   }
 
   arrangement(): Arrangement {

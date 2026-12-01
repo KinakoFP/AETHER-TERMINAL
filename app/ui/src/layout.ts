@@ -244,3 +244,43 @@ export function sanitize(raw: unknown): LayoutNode | null {
   }
   return null;
 }
+
+/**
+ * Arbre → grille (pour enregistrer une disposition dans layouts.toml) :
+ * chaque frontière de case devient une ligne de la grille, les tailles
+ * deviennent des largeurs et hauteurs relatives. `name` nomme chaque case.
+ */
+export function toGrid(node: LayoutNode, name: (pane: number) => string): { grid: string[]; columns: number[]; rows: number[] } {
+  const rects: { pane: number; x0: number; y0: number; x1: number; y1: number }[] = [];
+  const walk = (n: LayoutNode, x0: number, y0: number, x1: number, y1: number) => {
+    if (n.type === "leaf") {
+      rects.push({ pane: n.pane, x0, y0, x1, y1 });
+      return;
+    }
+    if (n.dir === "row") {
+      const xm = x0 + (x1 - x0) * n.ratio;
+      walk(n.a, x0, y0, xm, y1);
+      walk(n.b, xm, y0, x1, y1);
+    } else {
+      const ym = y0 + (y1 - y0) * n.ratio;
+      walk(n.a, x0, y0, x1, ym);
+      walk(n.b, x0, ym, x1, y1);
+    }
+  };
+  walk(node, 0, 0, 1, 1);
+  const cuts = (vals: number[]) => [...new Set(vals.map((v) => Math.round(v * 10000) / 10000))].sort((a, b) => a - b);
+  const xs = cuts(rects.flatMap((r) => [r.x0, r.x1]));
+  const ys = cuts(rects.flatMap((r) => [r.y0, r.y1]));
+  const sizes = (c: number[]) => c.slice(1).map((v, i) => Math.round((v - c[i]) * 10000) / 100);
+  const at = (x: number, y: number) => rects.find((r) => x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1)!;
+  const names = new Map(rects.map((r) => [r.pane, name(r.pane)]));
+  const width = Math.max(...[...names.values()].map((n) => n.length));
+  const grid = ys.slice(1).map((y, j) =>
+    xs
+      .slice(1)
+      .map((x, i) => names.get(at((xs[i] + x) / 2, (ys[j] + y) / 2).pane)!.padEnd(width))
+      .join(" ")
+      .trimEnd(),
+  );
+  return { grid, columns: sizes(xs), rows: sizes(ys) };
+}

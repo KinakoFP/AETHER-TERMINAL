@@ -7,6 +7,7 @@
 
 mod autostart;
 mod extras;
+mod startup;
 mod session_env;
 mod logger;
 mod watcher;
@@ -81,6 +82,8 @@ struct StatePayload {
     platform: &'static str,
     version: &'static str,
     windows_build: Option<u32>,
+    /// Lancé par Windows à l'ouverture de session (`--autostart`).
+    launched_at_boot: bool,
 }
 
 impl AppState {
@@ -105,6 +108,7 @@ impl AppState {
             platform: std::env::consts::OS,
             version: env!("CARGO_PKG_VERSION"),
             windows_build: self.windows_build,
+            launched_at_boot: startup::launched_at_boot(),
         }
     }
 
@@ -405,6 +409,24 @@ fn appearance_edit(key: &str, value: &serde_json::Value) -> Result<AppearanceEdi
         }
         "background.fit" => ("appearance.toml", &["background", "fit"], text(&["cover", "contain", "center", "tile"])?),
         "animations.enabled" => ("animations.toml", &["enabled"], boolean()?),
+        "general.launch_at_startup" => ("main.toml", &["general", "launch_at_startup"], boolean()?),
+        "startup.window" => ("main.toml", &["startup", "window"], text(&["default", "windowed", "maximized", "fullscreen"])?),
+        "startup.monitor" => ("main.toml", &["startup", "monitor"], value.as_i64().filter(|n| (1..=16).contains(n)).map(toml_edit::Value::from).ok_or("écran 1 à 16 attendu")?),
+        "startup.width" => ("main.toml", &["startup", "width"], value.as_i64().filter(|n| (20..=100).contains(n)).map(toml_edit::Value::from).ok_or("20 à 100 % attendu")?),
+        "startup.height" => ("main.toml", &["startup", "height"], value.as_i64().filter(|n| (20..=100).contains(n)).map(toml_edit::Value::from).ok_or("20 à 100 % attendu")?),
+        "startup.position" => (
+            "main.toml",
+            &["startup", "position"],
+            text(&["center", "left", "right", "top", "bottom", "top-left", "top-right", "bottom-left", "bottom-right"])?,
+        ),
+        "startup.layout" => {
+            let id = value.as_str().ok_or("identifiant de disposition attendu")?;
+            if !id.is_empty() && !aether_config::validate::valid_profile_id(id) {
+                return Err("identifiant de disposition invalide".into());
+            }
+            ("main.toml", &["startup", "layout"], id.into())
+        }
+        "startup.only_at_boot" => ("main.toml", &["startup", "only_at_boot"], boolean()?),
         "animations.windows" => ("animations.toml", &["windows"], text(&["pop", "slide", "fade", "none"])?),
         "animations.workspaces" => ("animations.toml", &["workspaces"], text(&["slide", "fade", "none"])?),
         _ => return Err(format!("réglage inconnu : {key}")),
@@ -566,6 +588,7 @@ pub fn run() {
             detect_wsl_in_background(app.handle().clone());
             apply_window_effect(app.handle());
             apply_autostart(app.handle());
+            startup::apply_at_launch(app.handle());
             watcher::start(app.handle().clone());
             Ok(())
         })
@@ -590,6 +613,10 @@ pub fn run() {
             extras::wallpaper,
             extras::pick_wallpaper,
             extras::notify,
+            startup::list_monitors,
+            startup::apply_window_now,
+            startup::save_layout,
+            startup::delete_layout,
         ])
         .build(tauri::generate_context!())
         .expect("échec du démarrage de l'application");

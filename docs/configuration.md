@@ -280,28 +280,100 @@ processes, date, time, palette, blank, et `"text:…"` pour une ligne libre.
 Dans un dessin ASCII (`kind = "file"`), `{1}` à `{6}` changent de couleur
 (accent, seconde couleur, rouge, vert, bleu, jaune).
 
+## Démarrage (main.toml › [startup])
+
+Comment s'ouvre Aether, sur quel écran, et avec quoi dedans. Le plus simple :
+Ctrl+Shift+A › **Démarrage** (carte des écrans, place de la fenêtre,
+disposition à ouvrir, « Essayer la fenêtre maintenant »).
+
+```toml
+[general]
+launch_at_startup = true   # lancer Aether avec Windows
+
+[startup]
+window = "fullscreen"      # "default", "windowed", "maximized", "fullscreen"
+monitor = 2                # 1 = écran principal, 2, 3… = les autres de gauche à droite
+width = 70                 # "windowed" : taille en % de l'écran
+height = 75
+position = "center"        # center, left, right, top, bottom, top-left, top-right, bottom-left, bottom-right
+layout = "accueil"         # disposition de layouts.toml ouverte au lancement ("" = session précédente)
+only_at_boot = false       # true : seulement quand Aether démarre avec Windows
+```
+
 ## layouts.toml
 
-Des espaces prêts à l'emploi, ouverts par Alt+L ou la palette
-(« Disposition : … ») :
+Des espaces prêts à l'emploi : ouverts par Alt+L, la palette, ou au
+lancement (`[startup] layout`).
+
+**Éditeur visuel** : Ctrl+Shift+A › onglet **Dispositions** (ou palette ›
+« Éditeur de dispositions »). À gauche la liste (nouvelle, dupliquer,
+supprimer) ; au centre le plan de l'espace : cliquez une case, coupez-la
+(« ⇆ à droite », « ⇅ en dessous »), supprimez-la, tirez les séparateurs
+(double-clic : moitié-moitié), ou partez d'une grille 2×2, 3×2… ; à droite,
+la commande de la case (suggestions aefetch, aematrix, aeclock…), son
+dossier et son profil. Plusieurs espaces par disposition, renommage,
+« Au lancement d'Aether », « Essayer » avant d'enregistrer. Rien n'est écrit
+avant « Enregistrer » (sauvegarde de l'ancien fichier dans `backups/`).
+
+Autre façon, par capture :
+arrangez vos fenêtres (divisions, groupes, plusieurs espaces), lancez dans
+chacune ce que vous voulez, puis palette › **« Enregistrer les espaces comme
+disposition… »** : chaque fenêtre est enregistrée à sa place et à sa taille,
+avec son dossier et sa dernière commande (modifiable avant d'enregistrer).
+
+À la main, avec une **grille** : chaque chaîne est une rangée, chaque mot une
+case ; un même nom sur plusieurs cases forme une seule fenêtre (rectangle).
+
+```toml
+[[layout]]
+id = "accueil"
+name = "Accueil"
+grid = [
+  "fetch fetch m1 m2",     # en haut à droite : 4 fenêtres égales
+  "fetch fetch m3 m4",
+  "sys   sys   clock clock",
+  "sys   sys   clock clock",
+]
+columns = [1, 1, 1, 1]     # largeurs relatives (facultatif)
+rows = [1, 1, 1, 1]        # hauteurs relatives (facultatif)
+
+[layout.cells]             # ce qui tourne dans chaque case (sinon un shell)
+fetch = "aefetch"
+m1 = "aematrix"
+m2 = "aematrix --color cyan"
+clock = "aeclock"
+sys = { command = "aesys", cwd = "~", profile = "pwsh" }
+```
+
+Plusieurs espaces d'un coup (Ctrl+1, Ctrl+2…) :
+
+```toml
+[[layout]]
+id = "travail"
+[[layout.workspace]]
+grid = ["edit edit term", "edit edit logs"]
+cells = { edit = "nvim .", logs = "npm run dev" }
+[[layout.workspace]]
+grid = ["a b"]
+cells = { a = "aesys", b = "aeproc" }
+```
+
+La forme d'origine (liste de fenêtres + `arrangement`) reste valable :
 
 ```toml
 [[layout]]
 id = "dev"
-name = "Développement"
-arrangement = "master"         # facultatif
-cwd = "~/projets/mon-app"      # facultatif, pour toutes les fenêtres
-
+arrangement = "master"
+cwd = "~/projets/mon-app"
 [[layout.pane]]
-command = "nvim ."             # tapée dans le shell dès qu'il est prêt
-
+command = "nvim ."
 [[layout.pane]]
 command = "npm run dev"
-
-[[layout.pane]]
-profile = "wsl-ubuntu"         # facultatif
-cwd = "~"                      # facultatif
 ```
+
+Une grille doit pouvoir se découper en divisions successives (comme avec
+Alt+D) : quatre fenêtres imbriquées « en moulinet » sont refusées, avec un
+message qui le dit.
 
 ## keybindings.toml
 

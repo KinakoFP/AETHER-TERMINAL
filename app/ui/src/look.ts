@@ -4,11 +4,12 @@
 // et la configuration rechargée redessine le panneau.
 
 import type { LookValue } from "./ipc";
+import { LayoutEditor, type LayoutEditorHost } from "./layouteditor";
 import { effectiveEffect, effectiveOpacity, effectiveStyle, isTiling } from "./theme";
-import type { Arrangement, Config, Theme } from "./types";
+import type { Arrangement, Config, MonitorInfo, StartPosition, Theme } from "./types";
 import { h } from "./ui";
 
-export interface LookHost {
+export interface LookHost extends LayoutEditorHost {
   config(): Config;
   currentTheme(): Theme;
   setLooks(entries: [string, LookValue][], label?: string): Promise<void>;
@@ -19,6 +20,25 @@ export interface LookHost {
   setArrangement(a: Arrangement): void;
   pickWallpaper(): Promise<void>;
   themeFromWallpaper(): Promise<void>;
+  monitors(): Promise<MonitorInfo[]>;
+  applyWindowNow(): Promise<void>;
+  saveLayoutDialog(): Promise<void>;
+}
+
+const START_WINDOWS: [string, string][] = [
+  ["default", "Par défaut"],
+  ["windowed", "Fenêtrée"],
+  ["maximized", "Agrandie"],
+  ["fullscreen", "Plein écran"],
+];
+
+const POSITIONS: StartPosition[] = ["top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right"];
+
+/** Place relative (0…1) de la fenêtre dans l'écran selon `position`. */
+function placeIn(pos: StartPosition, w: number, h: number): [number, number] {
+  const fx = pos.endsWith("left") || pos === "left" ? 0 : pos.endsWith("right") || pos === "right" ? 1 - w : (1 - w) / 2;
+  const fy = pos.startsWith("top") ? 0 : pos.startsWith("bottom") ? 1 - h : (1 - h) / 2;
+  return [fx, fy];
 }
 
 const ARRANGEMENTS: [Arrangement, string, string][] = [
@@ -98,8 +118,14 @@ export class LookPanel {
   private atOpen: Values | null = null;
   private more = false;
   private scrollTop = 0;
+  private screens: MonitorInfo[] = [];
+  /** Page affichée : les réglages, ou l'éditeur de dispositions. */
+  private page: "settings" | "layouts" = "settings";
+  private editor: LayoutEditor;
 
-  constructor(private host: LookHost) {}
+  constructor(private host: LookHost) {
+    this.editor = new LayoutEditor(host);
+  }
 
   get open(): boolean {
     return this.overlay != null;
@@ -120,8 +146,13 @@ export class LookPanel {
     };
   }
 
-  show(): void {
-    if (this.overlay) return;
+  show(page: "settings" | "layouts" = "settings", layout?: string): void {
+    this.page = page;
+    if (layout) this.editor.select(layout);
+    if (this.overlay) {
+      this.render();
+      return;
+    }
     this.atOpen = this.read();
     this.more = !PROMPTS.some(([id]) => id === this.atOpen!.prompt);
     const overlay = h("div", { class: "overlay lk-overlay" });
@@ -132,6 +163,10 @@ export class LookPanel {
     document.addEventListener("keydown", this.onKey, true);
     document.body.append(overlay);
     this.render();
+    void this.host.monitors().then((m) => {
+      this.screens = m;
+      if (this.overlay) this.render();
+    });
     overlay.querySelector<HTMLElement>(".lk-close")?.focus();
   }
 
@@ -396,9 +431,128 @@ export class LookPanel {
       ),
     );
 
+    // ------------------------------------------------------------ démarrage
+    const st = cfg.main.startup;
+    const chip = (on: boolean, label: string, run: () => void, wide = false) => {
+      const b = h("button", { type: "button", class: `lk-chip${wide ? " wide" : ""}${on ? " on" : ""}`, "aria-pressed": String(on) }, label);
+      b.onclick = run;
+      return b;
+    };
+    const autostart = cfg.main.general.launch_at_startup;
+    // Carte des écrans, à l'échelle ; la fenêtre fenêtrée y est dessinée.
+    const map = h("div", { class: "lk-screens", role: "group", "aria-label": "Écran de démarrage" });
+    if (this.screens.length) {
+      const minX = Math.min(...this.screens.map((m) => m.x));
+      const minY = Math.min(...this.screens.map((m) => m.y));
+      const maxX = Math.max(...this.screens.map((m) => m.x + m.width));
+      const maxY = Math.max(...this.screens.map((m) => m.y + m.height));
+      const scale = Math.min(320 / (maxX - minX), 110 / (maxY - minY));
+      map.style.width = `${Math.round((maxX - minX) * scale)}px`;
+      map.style.height = `${Math.round((maxY - minY) * scale)}px`;
+      for (const m of this.screens) {
+        const on = st.monitor === m.index || (st.monitor > this.screens.length && m.index === 1);
+        const b = h(
+          "button",
+          { type: "button", class: `lk-screen${on ? " on" : ""}`, title: `${m.name} · ${m.width}×${m.height}${m.primary ? " · principal" : ""}`, "aria-pressed": String(on) },
+          h("span", { class: "lk-screen-n" }, `${m.index}${m.primary ? " ★" : ""}`),
+        );
+        Object.assign(b.style, {
+          left: `${Math.round((m.x - minX) * scale)}px`,
+          top: `${Math.round((m.y - minY) * scale)}px`,
+          width: `${Math.round(m.width * scale) - 3}px`,
+          height: `${Math.round(m.height * scale) - 3}px`,
+        });
+        if (on && st.window !== "default") {
+          const full = st.window !== "windowed";
+          const w = full ? 1 : st.width / 100;
+          const hh = full ? 1 : st.height / 100;
+          const [fx, fy] = full ? [0, 0] : placeIn(st.position, w, hh);
+          const win = h("span", { class: `lk-screen-win${st.window === "fullscreen" ? " full" : ""}` });
+          Object.assign(win.style, { left: `${fx * 100}%`, top: `${fy * 100}%`, width: `${w * 100}%`, height: `${hh * 100}%` });
+          b.append(win);
+        }
+        b.onclick = () => this.set([["startup.monitor", m.index]]);
+        map.append(b);
+      }
+    } else map.append(h("span", { class: "lk-desc" }, "Écrans en cours de lecture…"));
+    const posGrid = h(
+      "div",
+      { class: "lk-posgrid", role: "group", "aria-label": "Position" },
+      ...POSITIONS.map((p) => {
+        const b = h("button", { type: "button", class: `lk-pos${st.position === p ? " on" : ""}`, title: p, "aria-pressed": String(st.position === p) });
+        b.onclick = () => this.set([["startup.position", p]]);
+        return b;
+      }),
+    );
+    const sizing =
+      st.window === "windowed"
+        ? h(
+            "div",
+            { class: "lk-split" },
+            h(
+              "div",
+              { class: "lk-tuning" },
+              this.slider("Largeur", st.width, 20, 100, 5, "%", () => {}, (x) => this.set([["startup.width", x]])),
+              this.slider("Hauteur", st.height, 20, 100, 5, "%", () => {}, (x) => this.set([["startup.height", x]])),
+            ),
+            h("div", { class: "lk-tuning" }, h("span", { class: "lk-label" }, "Place sur l'écran"), posGrid),
+          )
+        : null;
+    const layouts = cfg.layouts;
+    const startSection = this.section(
+      "Démarrage",
+      h(
+        "div",
+        { class: "lk-chips" },
+        chip(autostart, autostart ? "Lancer avec Windows : oui" : "Lancer avec Windows : non", () => this.set([["general.launch_at_startup", !autostart]]), true),
+        chip(st.only_at_boot, st.only_at_boot ? "Seulement au démarrage de Windows" : "À chaque lancement", () => this.set([["startup.only_at_boot", !st.only_at_boot]]), true),
+      ),
+      h("span", { class: "lk-label" }, "Fenêtre"),
+      h("div", { class: "lk-chips" }, ...START_WINDOWS.map(([id, name]) => chip(st.window === id, name, () => this.set([["startup.window", id]])))),
+      st.window === "default" ? h("p", { class: "lk-note soft" }, "Par défaut : taille d'origine, au centre de l'écran principal.") : null,
+      h("span", { class: "lk-label" }, "Écran (★ principal)"),
+      map,
+      sizing,
+      h("span", { class: "lk-label" }, "Au lancement, ouvrir"),
+      h(
+        "div",
+        { class: "lk-chips" },
+        chip(!st.layout, "La session précédente", () => this.set([["startup.layout", ""]]), true),
+        ...layouts.map((l) => chip(st.layout === l.id, l.name || l.id, () => this.set([["startup.layout", l.id]]), true)),
+      ),
+      h(
+        "div",
+        { class: "lk-wp-row" },
+        (() => {
+          const b = h("button", { type: "button", class: "lk-btn accent" }, "Enregistrer les espaces actuels…");
+          b.onclick = () => {
+            this.close();
+            void this.host.saveLayoutDialog();
+          };
+          return b;
+        })(),
+        (() => {
+          const b = h("button", { type: "button", class: "lk-btn" }, "Modifier les dispositions…");
+          b.onclick = () => {
+            this.page = "layouts";
+            if (st.layout) this.editor.select(st.layout);
+            this.render();
+          };
+          return b;
+        })(),
+        (() => {
+          const b = h("button", { type: "button", class: "lk-btn" }, "Essayer la fenêtre maintenant");
+          b.onclick = () => void this.host.applyWindowNow();
+          return b;
+        })(),
+      ),
+      h("p", { class: "lk-note soft" }, "Arrangez vos fenêtres (divisions, groupes, plusieurs espaces), lancez dans chacune ce que vous voulez — aefetch, aematrix, aeclock… — puis « Enregistrer les espaces actuels » : tout se rouvrira ainsi."),
+    );
+
     const settings = h(
       "div",
       { class: "lk-settings" },
+      startSection,
       this.section("Mode", modes),
       this.section("Fenêtres", styles),
       arrangementSection,
@@ -423,6 +577,7 @@ export class LookPanel {
       ["Ligne de commande", promptName],
       ["Disposition", ARRANGEMENTS.find(([id]) => id === arr)?.[1] ?? arr],
       ["Fond d'écran", file ?? "aucun"],
+      ["Démarrage", `${START_WINDOWS.find(([id]) => id === st.window)?.[1] ?? st.window}, écran ${st.monitor}${st.layout ? ` · ${layouts.find((l) => l.id === st.layout)?.name ?? st.layout}` : ""}`],
     ];
     const summary = h("dl", { class: "lk-summary" }, ...rows.flatMap(([k, val]) => [h("dt", {}, k), h("dd", {}, val)]));
 
@@ -442,6 +597,23 @@ export class LookPanel {
         ])
         .then(() => this.refresh());
     };
+    const pages = h(
+      "div",
+      { class: "lk-pages", role: "tablist" },
+      ...(
+        [
+          ["settings", "Réglages"],
+          ["layouts", "Dispositions"],
+        ] as const
+      ).map(([id, label]) => {
+        const b = h("button", { type: "button", class: `lk-page${this.page === id ? " on" : ""}`, role: "tab", "aria-selected": String(this.page === id) }, label);
+        b.onclick = () => {
+          this.page = id;
+          this.render();
+        };
+        return b;
+      }),
+    );
     const close = h("button", { type: "button", class: "lk-close", "aria-label": "Fermer (Échap)" });
     close.innerHTML = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg>';
     close.onclick = () => this.close();
@@ -449,7 +621,7 @@ export class LookPanel {
     const panel = h(
       "section",
       { class: "lk-panel", role: "dialog", "aria-modal": "true", "aria-label": "Apparence" },
-      h("header", { class: "lk-head" }, h("h2", {}, "Apparence"), h("span", { class: "lk-sub" }, "Chaque choix s'applique tout de suite"), h("span", { class: "lk-flex" }), reset, close),
+      h("header", { class: "lk-head" }, h("h2", {}, "Apparence"), pages, h("span", { class: "lk-sub" }, "Chaque choix s'applique tout de suite"), h("span", { class: "lk-flex" }), reset, close),
       h(
         "div",
         { class: "lk-body" },
@@ -468,5 +640,16 @@ export class LookPanel {
     );
     ov.replaceChildren(panel);
     settings.scrollTop = this.scrollTop;
+    if (this.page === "layouts") {
+      // Page « Dispositions » : l'éditeur prend tout le corps du panneau.
+      const body = panel.querySelector(".lk-body");
+      if (body) {
+        const host = h("div", { class: "lk-body le-host" });
+        body.replaceWith(host);
+        this.editor.render(host);
+      }
+      panel.querySelector(".lk-sub")!.textContent = "Fenêtres, divisions et commandes de chaque disposition";
+      reset.hidden = true;
+    }
   }
 }

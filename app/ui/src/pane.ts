@@ -672,8 +672,14 @@ export class TerminalPane {
 
   setHeader(st: HeaderState): void {
     if (this.headTitle.textContent !== st.title) this.headTitle.textContent = st.title;
+    // Au-delà de 5 fenêtres, des points prendraient trop de place : « 3/7 ».
+    const g = st.group;
     this.headPips.replaceChildren(
-      ...(st.group && st.group[1] > 1 ? Array.from({ length: st.group[1] }, (_, i) => h("span", { class: i === st.group![0] ? "pip on" : "pip" })) : []),
+      ...(g && g[1] > 5
+        ? [h("span", { class: "pip-text" }, `${g[0] + 1}/${g[1]}`)]
+        : g && g[1] > 1
+          ? Array.from({ length: g[1] }, (_, i) => h("span", { class: i === g[0] ? "pip on" : "pip" }))
+          : []),
     );
     const ok = st.status == null || st.status === 0;
     this.headStatus.textContent = ok ? "✓" : `✗ ${st.status}`;

@@ -121,6 +121,7 @@ Windows et Linux et publie l'exécutable et les installateurs en artefacts.
 | ✅ | Liens et chemins | Ctrl+clic : URL dans le navigateur, `fichier:ligne:col` dans l'éditeur ; liens OSC 8 |
 | ✅ | Mode copie au clavier | Ctrl+Shift+Espace, déplacements façon vi |
 | ✅ | Images dans le terminal | Sixel et protocole iTerm (addon image de xterm.js) |
+| ✅ | Démarrage | avec Windows, sur l'écran choisi, fenêtré (taille, place) / agrandi / plein écran ; disposition ouverte au lancement : grille de fenêtres et commandes (aefetch, aematrix, aeclock…), plusieurs espaces ; éditeur visuel (couper, redimensionner, commandes, dossiers, profils) et capture des espaces actuels |
 | ✅ | Fond d'écran | image derrière les fenêtres (flou, assombrissement) et thème généré depuis ses couleurs |
 | ⬜ | Barre latérale | (explorateur, sessions, favoris, historique) |
 
@@ -142,7 +143,7 @@ Windows et Linux et publie l'exécutable et les installateurs en artefacts.
 | ✅ | Git Bash | détecté |
 | ✅ | Bash, Zsh, Fish | via WSL/Git Bash ou profil perso ; `aether-prompt init <shell>` |
 | ✅ | SSH | un profil par hôte de `~/.ssh/config`, reconnexion automatique |
-| 🟡 | Plugins | fournis : `aefetch`, `aecolors`, `aeclock`, `aesys`, `aegit`, `aepeek`, `aehelp`, `aeproc`, `aenote` ; dans le shell : `aejump`, `aefind`, `aesuggest`, `aefiles`, `aehist`, `aenote` ([docs/plugins.md](docs/plugins.md)) ; plugins tiers avec permissions : non commencé |
+| 🟡 | Plugins | fournis : `aefetch`, `aecolors`, `aeclock`, `aesys`, `aegit`, `aepeek`, `aehelp`, `aeproc`, `aenote`, `aematrix` ; dans le shell : `aejump`, `aefind`, `aesuggest`, `aefiles`, `aehist`, `aenote` ([docs/plugins.md](docs/plugins.md)) ; plugins tiers avec permissions : non commencé |
 | 🟡 | Git, monitoring | branche git dans le prompt ; `aesys` en commande ; pas encore dans la barre d'état |
 
 ### Phase 5 — Qualité

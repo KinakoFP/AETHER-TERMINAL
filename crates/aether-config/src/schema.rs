@@ -19,6 +19,67 @@ pub struct MainConfig {
     pub session: SessionOptions,
     pub notifications: Notifications,
     pub editor: Editor,
+    pub startup: Startup,
+}
+
+/// Fenêtre au lancement.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StartWindow {
+    /// Taille d'origine, centrée sur l'écran principal (comportement habituel).
+    #[default]
+    Default,
+    /// Fenêtre de `width` × `height` % de l'écran, placée selon `position`.
+    Windowed,
+    Maximized,
+    Fullscreen,
+}
+
+/// Place d'une fenêtre « windowed » sur son écran.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum StartPosition {
+    #[default]
+    Center,
+    Left,
+    Right,
+    Top,
+    Bottom,
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+}
+
+/// Démarrage : écran, taille, et ce qui s'ouvre.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Startup {
+    pub window: StartWindow,
+    /// 1 = écran principal, 2, 3… = les autres, de gauche à droite.
+    pub monitor: u32,
+    /// Taille en « windowed », en % de l'écran.
+    pub width: u32,
+    pub height: u32,
+    pub position: StartPosition,
+    /// Disposition de layouts.toml ouverte au lancement ("" : la session précédente).
+    pub layout: String,
+    /// N'appliquer ces réglages que quand Aether démarre avec Windows.
+    pub only_at_boot: bool,
+}
+
+impl Default for Startup {
+    fn default() -> Self {
+        Self {
+            window: StartWindow::Default,
+            monitor: 1,
+            width: 70,
+            height: 75,
+            position: StartPosition::Center,
+            layout: String::new(),
+            only_at_boot: false,
+        }
+    }
 }
 
 /// Rouvrir les espaces, fenêtres et dossiers de la dernière fois.
@@ -710,6 +771,146 @@ pub struct LayoutDef {
     /// Dossier de toutes les fenêtres (sauf si une fenêtre a le sien).
     pub cwd: Option<String>,
     pub pane: Vec<LayoutPane>,
+    /// Grille dessinée : une chaîne par rangée, un nom par case ; un même nom
+    /// sur plusieurs cases = une fenêtre qui les couvre (rectangle).
+    pub grid: Vec<String>,
+    /// Largeurs relatives des colonnes de la grille (vide : égales).
+    pub columns: Vec<f32>,
+    /// Hauteurs relatives des rangées (vide : égales).
+    pub rows: Vec<f32>,
+    /// Ce qui tourne dans chaque case : `A = "aefetch"` ou `A = { command = …, cwd = …, profile = … }`.
+    pub cells: BTreeMap<String, Cell>,
+    /// Plusieurs espaces ouverts ensemble (Ctrl+1, Ctrl+2…).
+    pub workspace: Vec<WorkspaceDef>,
+    /// Arbre calculé depuis `grid` au chargement (pour l'interface).
+    #[serde(skip_deserializing)]
+    pub tree: Option<GridNode>,
+}
+
+/// Un espace d'une disposition à plusieurs espaces.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct WorkspaceDef {
+    pub name: String,
+    pub arrangement: Option<Arrangement>,
+    pub cwd: Option<String>,
+    pub pane: Vec<LayoutPane>,
+    pub grid: Vec<String>,
+    pub columns: Vec<f32>,
+    pub rows: Vec<f32>,
+    pub cells: BTreeMap<String, Cell>,
+    #[serde(skip_deserializing)]
+    pub tree: Option<GridNode>,
+}
+
+/// Contenu d'une case : une commande seule, ou commande + dossier + profil.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(from = "CellRaw")]
+pub struct Cell {
+    pub profile: Option<String>,
+    pub cwd: Option<String>,
+    pub command: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum CellRaw {
+    Command(String),
+    Full(LayoutPane),
+}
+
+impl From<CellRaw> for Cell {
+    fn from(r: CellRaw) -> Self {
+        match r {
+            CellRaw::Command(c) => Cell { command: Some(c).filter(|c| !c.trim().is_empty()), ..Default::default() },
+            CellRaw::Full(p) => Cell { profile: p.profile, cwd: p.cwd, command: p.command },
+        }
+    }
+}
+
+/// Arbre de divisions tiré d'une grille.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub enum GridNode {
+    Cell { name: String },
+    /// `dir` : "row" (côte à côte) ou "column" (empilées) ; `ratio` : part de `a`.
+    Split { dir: &'static str, ratio: f32, a: Box<GridNode>, b: Box<GridNode> },
+}
+
+/// Découpe une grille en divisions successives (comme le ferait Alt+D).
+pub fn grid_tree(grid: &[String], columns: &[f32], rows: &[f32]) -> Result<GridNode, String> {
+    let cells: Vec<Vec<&str>> = grid.iter().map(|r| r.split_whitespace().collect()).collect();
+    let h = cells.len();
+    if h == 0 {
+        return Err("grille vide".into());
+    }
+    let w = cells[0].len();
+    if w == 0 || cells.iter().any(|r| r.len() != w) {
+        return Err("chaque rangée de la grille doit avoir le même nombre de cases".into());
+    }
+    if w > 12 || h > 12 {
+        return Err("12 colonnes et 12 rangées au plus".into());
+    }
+    for name in cells.iter().flatten() {
+        if name.chars().count() > 16 || !name.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-') {
+            return Err(format!("nom de case « {name} » : lettres, chiffres, - ou _"));
+        }
+    }
+    for (what, list, n) in [("columns", columns, w), ("rows", rows, h)] {
+        if !list.is_empty() && (list.len() != n || list.iter().any(|v| v.is_nan() || *v <= 0.0)) {
+            return Err(format!("{what} : {n} valeurs positives attendues (une par {})", if what == "columns" { "colonne" } else { "rangée" }));
+        }
+    }
+    // Chaque nom doit former un rectangle plein.
+    let mut names: Vec<&str> = Vec::new();
+    for name in cells.iter().flatten() {
+        if !names.contains(name) {
+            names.push(name);
+        }
+    }
+    if names.len() > 16 {
+        return Err("16 fenêtres au plus par espace".into());
+    }
+    for name in &names {
+        let pos: Vec<(usize, usize)> = (0..h).flat_map(|r| (0..w).map(move |c| (r, c))).filter(|&(r, c)| cells[r][c] == *name).collect();
+        let (r0, r1) = (pos.iter().map(|p| p.0).min().unwrap(), pos.iter().map(|p| p.0).max().unwrap());
+        let (c0, c1) = (pos.iter().map(|p| p.1).min().unwrap(), pos.iter().map(|p| p.1).max().unwrap());
+        if pos.len() != (r1 - r0 + 1) * (c1 - c0 + 1) {
+            return Err(format!("la case « {name} » doit former un rectangle"));
+        }
+    }
+    let weight = |list: &[f32], i: usize| if list.is_empty() { 1.0 } else { list[i] };
+    fn cut(
+        cells: &[Vec<&str>],
+        (r0, r1, c0, c1): (usize, usize, usize, usize),
+        weight: &dyn Fn(bool, usize) -> f32,
+    ) -> Result<GridNode, String> {
+        let first = cells[r0][c0];
+        if (r0..r1).all(|r| (c0..c1).all(|c| cells[r][c] == first)) {
+            return Ok(GridNode::Cell { name: first.to_string() });
+        }
+        for k in c0 + 1..c1 {
+            if (r0..r1).all(|r| cells[r][k - 1] != cells[r][k]) {
+                let total: f32 = (c0..c1).map(|c| weight(true, c)).sum();
+                let part: f32 = (c0..k).map(|c| weight(true, c)).sum();
+                let a = cut(cells, (r0, r1, c0, k), weight)?;
+                let b = cut(cells, (r0, r1, k, c1), weight)?;
+                return Ok(GridNode::Split { dir: "row", ratio: part / total, a: Box::new(a), b: Box::new(b) });
+            }
+        }
+        for k in r0 + 1..r1 {
+            if (c0..c1).all(|c| cells[k - 1][c] != cells[k][c]) {
+                let total: f32 = (r0..r1).map(|r| weight(false, r)).sum();
+                let part: f32 = (r0..k).map(|r| weight(false, r)).sum();
+                let a = cut(cells, (r0, k, c0, c1), weight)?;
+                let b = cut(cells, (k, r1, c0, c1), weight)?;
+                return Ok(GridNode::Split { dir: "column", ratio: part / total, a: Box::new(a), b: Box::new(b) });
+            }
+        }
+        Err("la grille ne se découpe pas en divisions simples (fenêtres imbriquées en moulinet)".into())
+    }
+    let wf = |col: bool, i: usize| if col { weight(columns, i) } else { weight(rows, i) };
+    cut(&cells, (0, h, 0, w), &wf)
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

@@ -375,6 +375,22 @@ pub const ENTRIES: &[Entry] = &[
         note: "Réglages dans fetch.toml (commentaires conservés, sauvegarde dans backups/). L'image s'affiche dans Aether, iTerm2 et WezTerm ; ailleurs, le logo d'Aether la remplace.",
     },
     Entry {
+        names: &["aematrix", "matrix", "cmatrix"],
+        label: "aematrix",
+        group: Group::Info,
+        kind: "commande",
+        needs: Needs::Always,
+        short: "Pluie de caractères façon Matrix, aux couleurs du thème.",
+        what: "Le célèbre écran de Matrix : des colonnes de caractères qui tombent, la tête en blanc et la traîne qui s'efface. Parfait dans une case d'une disposition de démarrage (layouts.toml).",
+        usage: &[
+            ("Lancer", "aematrix"),
+            ("En cyan, plus vite", "aematrix --color cyan --speed 5"),
+            ("En binaire, moins dense", "aematrix --chars binaire --density 30"),
+        ],
+        keys: &[("q / Échap", "quitter"), ("Espace", "pause"), ("+ / -", "vitesse"), ("c", "couleur suivante")],
+        note: "Couleurs : green, cyan, blue, magenta, red, yellow, accent ou #rrggbb.",
+    },
+    Entry {
         names: &["aesys", "sys", "btop", "htop", "top"],
         label: "aesys",
         group: Group::Info,
