@@ -18,6 +18,44 @@ actif.
 | `aenote` | Notes et tâches par projet : `aenote add …`, `aenote`, `aenote done 2`, `aenote rm 1`, `aenote clear`, `aenote edit`, `aenote all`, `-g` pour les notes globales | écrit `data/notes/` |
 | `aehelp` | Guide de tout Aether : chaque commande et à quoi elle sert, avec vos raccourcis réels. `aehelp aejump` détaille une commande, `aehelp raccourcis` liste tous les raccourcis, `aehelp git` (tar, ssh, docker…) donne des exemples hors ligne façon tldr, `aehelp mot` cherche partout | lecture de la configuration |
 
+## Plugins d'ambiance
+
+Des animations en plein écran, en caractères seulement, aux couleurs du
+thème actif. Elles se redimensionnent avec la fenêtre et vont bien dans une
+case d'une disposition de démarrage (`layouts.toml`). Toutes partagent les
+mêmes touches de base : **Espace** pause, **+ / -** vitesse, **?** aide,
+**q** ou **Échap** pour quitter, et l'option `--speed 1-5`. `aehelp <nom>`
+détaille chacune.
+
+| Commande | Ce qu'elle fait | Options | Touches propres |
+|---|---|---|---|
+| `aefire` | Feu de cheminée en caractères (façon doom fire) | `--palette braise\|glace\|spectre\|foret` | ↑ ↓ intensité, ← → vent, `c` palette |
+| `aerain` | Pluie, éclaboussures et orage | `--orage`, `--averse 1-10` | ← → vent, ↑ ↓ averse, `o` orage |
+| `aesnow` | Neige qui dérive et s'entasse en bas | `--densite 1-10` | ↑ ↓ densité, ← → vent, `r` déblayer |
+| `aelava` | Lampe à lave | `--bulles 2-12` | ↑ ↓ bulles, `c` couleur |
+| `aestars` | Voyage dans les étoiles | `--cpu` (vitesse liée au CPU), `--warp` | ↑ ↓ vitesse, `w` hyperespace |
+| `aeorbit` | Système solaire, planètes à leur position du jour | `--fixe` | ← → vitesse du temps, `t` aujourd'hui, `n` noms |
+| `aemoon` | La Lune dans sa phase réelle, prochaine pleine lune | `--ligne` (une ligne de texte) | ← → jour, `t` aujourd'hui, `m` prochaines phases |
+| `aeglobe` | Planète inventée qui tourne, jour et nuit | `--type tellurique\|gazeuse\|glace\|lave`, `--graine N` | ← → rotation, `g` graine, `p` genre |
+| `aedonut` | Le donut 3D, et cube, sphère, nœud ; la lumière suit la souris | `--forme tore\|cube\|sphere\|noeud` | `f` forme, `c` couleur, flèches rotation |
+| `aeplasma` | Plasma de démo | `--effet 1-3`, `--blocs` | `e` effet, `b` blocs |
+| `aetunnel` | Tunnel qui tourne | `--motif damier\|anneaux\|rayures` | ← → torsion, ↑ ↓ avancer, `m` motif |
+| `aelorenz` | Attracteurs étranges (Lorenz, Rössler, Aizawa, Thomas) | `--attracteur`, `--traine 100-4000` | `a` attracteur, ← → rotation, `]` `[` traîne |
+| `aelife` | Jeu de la vie ; `--graine git` part du dernier commit | `--graine git\|N`, `--densite 5-60` | clic poser, `g` planeur, `r` relancer |
+| `aemaze` | Labyrinthe qui se creuse puis se résout, ou à résoudre soi-même | `--algo profondeur\|prim`, `--jouer` | `p` jouer, flèches, `a` algorithme, `r` nouveau |
+| `aecity` | Ville qui vit selon l'heure (soleil, fenêtres, étoiles filantes) | `--heure 0-23` | ← → heure, `h` heure réelle, `g` nouvelle ville |
+| `aefireworks` | Feu d'artifice ; `--court` : bouquet de quelques secondes puis retour au shell | `--court` | Espace fusée, `f` bouquet |
+| `aeaquarium` | Aquarium ; poissons qui mangent, dorment la nuit | `--git` (un poisson par commit du jour), `--poissons 1-40` | `f` nourrir, `n` poisson |
+| `aewave` | Houle au coucher du soleil, bateau qui tangue | `--nuit`, `--reseau` (houle liée au trafic) | ↑ ↓ houle, `s` soleil / lune |
+| `aecava` | Visualiseur audio du son de la machine (ou du micro) | `--source systeme\|micro`, `--demo` | `s` style, `m` miroir, ↑ ↓ sensibilité |
+| `aeboids` | Nuée d'oiseaux qui fuit la souris | `--nuee 10-400` | `+` `-` oiseaux, `t` traînées |
+| `aepipes` | Tuyaux qui serpentent (façon pipes.sh) | `--tuyaux 1-30`, `--type fin\|epais\|double\|arrondi\|ascii\|points`, `--droit 2-40`, `--change` | `t` type, `n` tuyau, `c` couleurs, `r` vider |
+
+`aecava` capte le son qui sort de la machine sous Windows et sous macOS 14.6
+ou plus récent (macOS demande l'autorisation d'enregistrer la première fois).
+Sous Linux, ou si la capture échoue, il passe en démo et l'écrit en bas de
+l'écran.
+
 ## Plugins branchés dans le shell
 
 Activés par la liste `enabled` de `plugins.toml` (tous par défaut). Ils sont
@@ -90,5 +128,5 @@ n'accepte aucune commande libre.
 ## Pas encore fait
 
 Plugins tiers (installation, permissions déclarées, isolation), `aebonsai`,
-`aepipes`, `aeweather`, `aepomo` de la maquette. La synchronisation de
+`aeweather`, `aepomo` de la maquette. La synchronisation de
 l'historique entre machines (comme atuin sync) n'est pas faite.

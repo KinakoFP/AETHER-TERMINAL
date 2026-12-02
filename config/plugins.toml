@@ -11,6 +11,11 @@
 #   aepeek     afficher un fichier en couleurs, lignes modifiées marquées (façon bat)
 #   aehelp     exemples courts pour une commande (façon tldr)
 #
+# Ambiance (plein écran, Espace pause, ? aide, q pour quitter) :
+#   aefire aerain aesnow aelava aestars aeorbit aemoon aeglobe aedonut
+#   aeplasma aetunnel aelorenz aelife aemaze aecity aefireworks aeaquarium
+#   aewave aecava aeboids aepipes   (aehelp <nom> pour le détail)
+#
 # Plugins branchés dans le shell (PowerShell, Bash, Zsh, Fish) :
 #   aejump     « j motif » va dans le dossier fréquent qui correspond (façon zoxide)
 #   aefind     recherche floue : fichiers, historique, dossiers (façon fzf)

@@ -146,7 +146,7 @@ Windows et Linux et publie l'exécutable et les installateurs en artefacts.
 | ✅ | Git Bash | détecté |
 | ✅ | Bash, Zsh, Fish | via WSL/Git Bash ou profil perso ; `aether-prompt init <shell>` |
 | ✅ | SSH | un profil par hôte de `~/.ssh/config`, reconnexion automatique |
-| 🟡 | Plugins | fournis : `aefetch`, `aecolors`, `aeclock`, `aesys`, `aegit`, `aepeek`, `aehelp`, `aeproc`, `aenote`, `aematrix` ; gestionnaire de fichiers `aefm` ; dans le shell : `aejump`, `aefind`, `aesuggest`, `aefiles` (fonctions `aefm`/`aefiles`), `aehist`, `aenote` ([docs/plugins.md](docs/plugins.md)) ; plugins tiers avec permissions : non commencé |
+| 🟡 | Plugins | fournis : `aefetch`, `aecolors`, `aeclock`, `aesys`, `aegit`, `aepeek`, `aehelp`, `aeproc`, `aenote`, `aematrix` ; 21 plugins d'ambiance (`aefire`, `aepipes`, `aecava`, `aedonut`…) ; gestionnaire de fichiers `aefm` ; dans le shell : `aejump`, `aefind`, `aesuggest`, `aefiles` (fonctions `aefm`/`aefiles`), `aehist`, `aenote` ([docs/plugins.md](docs/plugins.md)) ; plugins tiers avec permissions : non commencé |
 | 🟡 | Git, monitoring | branche git dans le prompt ; `aesys` en commande ; pas encore dans la barre d'état |
 
 ### Phase 5 — Qualité

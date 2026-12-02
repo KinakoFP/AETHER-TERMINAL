@@ -12,6 +12,7 @@ pub mod fetch;
 pub mod fuzzy;
 pub mod help;
 pub mod picker;
+pub mod scene;
 pub mod tui;
 
 /// Texte coloré (couleur hexadécimale du thème).
