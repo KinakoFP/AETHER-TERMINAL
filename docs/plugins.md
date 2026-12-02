@@ -27,6 +27,78 @@ actif.
 | `aemeteo` | Météo de [wttr.in](https://wttr.in) : icône, température en grand, ressenti, vent, soleil, 3 jours. `aemeteo Lyon`, `--line` pour une ligne, `--watch` en plein écran. Ville par défaut : `$AETHER_METEO`. Réponses gardées 10 min dans `data/` | lance `curl` vers wttr.in |
 | `aemusic` | Morceau en cours et télécommande (Espace, `n`, `b`) avec égaliseur décoratif ; `--line` pour une barre d'état. Windows : tout lecteur du panneau média ; macOS : Spotify ou Musique ; Linux : `playerctl` | pilote le lecteur de musique |
 
+## Plugins d'ambiance
+
+Des animations en plein écran, en caractères seulement, aux couleurs du
+thème actif. Elles se redimensionnent avec la fenêtre et vont bien dans une
+case d'une disposition de démarrage (`layouts.toml`). Toutes partagent les
+mêmes touches de base : **Espace** pause, **+ / -** vitesse, **?** aide,
+**q** ou **Échap** pour quitter, et l'option `--speed 1-5`. `aehelp <nom>`
+détaille chacune.
+
+| Commande | Ce qu'elle fait | Options | Touches propres |
+|---|---|---|---|
+| `aefire` | Feu de cheminée en caractères (façon doom fire) | `--palette braise\|glace\|spectre\|foret` | ↑ ↓ intensité, ← → vent, `c` palette |
+| `aerain` | Pluie, éclaboussures et orage | `--orage`, `--averse 1-10` | ← → vent, ↑ ↓ averse, `o` orage |
+| `aesnow` | Neige qui dérive et s'entasse en bas | `--densite 1-10` | ↑ ↓ densité, ← → vent, `r` déblayer |
+| `aelava` | Lampe à lave | `--bulles 2-12` | ↑ ↓ bulles, `c` couleur |
+| `aestars` | Voyage dans les étoiles | `--cpu` (vitesse liée au CPU), `--warp` | ↑ ↓ vitesse, `w` hyperespace |
+| `aeorbit` | Système solaire, planètes à leur position du jour | `--fixe` | ← → vitesse du temps, `t` aujourd'hui, `n` noms |
+| `aemoon` | La Lune dans sa phase réelle, prochaine pleine lune | `--ligne` (une ligne de texte) | ← → jour, `t` aujourd'hui, `m` prochaines phases |
+| `aeglobe` | Planète inventée qui tourne, jour et nuit | `--type tellurique\|gazeuse\|glace\|lave`, `--graine N` | ← → rotation, `g` graine, `p` genre |
+| `aedonut` | Le donut 3D, et cube, sphère, nœud ; la lumière suit la souris | `--forme tore\|cube\|sphere\|noeud` | `f` forme, `c` couleur, flèches rotation |
+| `aeplasma` | Plasma de démo | `--effet 1-3`, `--blocs` | `e` effet, `b` blocs |
+| `aetunnel` | Tunnel qui tourne | `--motif damier\|anneaux\|rayures` | ← → torsion, ↑ ↓ avancer, `m` motif |
+| `aelorenz` | Attracteurs étranges (Lorenz, Rössler, Aizawa, Thomas) | `--attracteur`, `--traine 100-4000` | `a` attracteur, ← → rotation, `]` `[` traîne |
+| `aelife` | Jeu de la vie ; `--graine git` part du dernier commit | `--graine git\|N`, `--densite 5-60` | clic poser, `g` planeur, `r` relancer |
+| `aemaze` | Labyrinthe qui se creuse puis se résout, ou à résoudre soi-même | `--algo profondeur\|prim`, `--jouer` | `p` jouer, flèches, `a` algorithme, `r` nouveau |
+| `aecity` | Ville qui vit selon l'heure (soleil, fenêtres, étoiles filantes) | `--heure 0-23` | ← → heure, `h` heure réelle, `g` nouvelle ville |
+| `aefireworks` | Feu d'artifice ; `--court` : bouquet de quelques secondes puis retour au shell | `--court` | Espace fusée, `f` bouquet |
+| `aeaquarium` | Aquarium ; poissons qui mangent, dorment la nuit | `--git` (un poisson par commit du jour), `--poissons 1-40` | `f` nourrir, `n` poisson |
+| `aewave` | Houle au coucher du soleil, bateau qui tangue | `--nuit`, `--reseau` (houle liée au trafic) | ↑ ↓ houle, `s` soleil / lune |
+| `aecava` | Visualiseur audio du son de la machine (ou du micro) | `--source systeme\|micro`, `--demo` | `s` style, `m` miroir, ↑ ↓ sensibilité |
+| `aeboids` | Nuée d'oiseaux qui fuit la souris | `--nuee 10-400` | `+` `-` oiseaux, `t` traînées |
+| `aepipes` | Tuyaux qui serpentent (façon pipes.sh) | `--tuyaux 1-30`, `--type fin\|epais\|double\|arrondi\|ascii\|points`, `--droit 2-40`, `--change` | `t` type, `n` tuyau, `c` couleurs, `r` vider |
+| `aeforest` | Forêt en parallaxe, brume ; lucioles la nuit | `--nuit` | ← → marche, `n` jour / nuit, `b` brume |
+| `aebonsai` | Bonsaï qui pousse, fleurit et perd ses pétales | `--graine N`, `--saison printemps\|ete\|automne` | `r` autre arbre, `s` saison |
+| `aegarden` | Jardin sans fin : fleurs qui poussent et fanent, abeilles | `--fleurs 3-80` | clic planter, `p` pluie |
+| `aeaurora` | Aurore boréale sur un paysage enneigé | `--couleurs nature\|theme\|feu` | ↑ ↓ intensité, `c` couleurs |
+| `aeocean` | Sous la mer : rayons, méduses, algues, bulles | `--abysses` | clic bulles, `m` méduse, `a` abysses |
+| `aesand` | Sablier en vraie physique de sable ; minuteur | `--minutes 1-120` | `r` retourner |
+| `aesynth` | Route synthwave : grille, montagnes, soleil à bandes | `--style outrun\|vapeur\|theme` | ← → virer, ↑ ↓ vitesse, `c` style |
+| `aetrain` | Train dans la campagne, du jour à la nuit | `--nuit`, `--wagons 1-20` | ← → vitesse, `n` avancer l'heure |
+| `aerainwin` | Vitre sous la pluie, ville floue derrière | `--averse 1-10`, `--cadre` | ↑ ↓ pluie, `f` cadre, clic essuyer |
+| `aeneon` | Enseigne au néon avec ton texte (lignes séparées par `\|`) | `TEXTE`, `--couleur rose\|cyan\|vert\|jaune\|accent\|rouge` | `c` couleur, `m` mur |
+| `aevoxel` | Survol d'un paysage en voxels | `--manuel` | ← → tourner, ↑ ↓ altitude, `m` pilote |
+| `aemetaball3d` | Gouttes liquides en 3D qui fusionnent | `--gouttes 2-10`, `--chrome` | ↑ ↓ gouttes, `c` chrome |
+| `aekaleido` | Kaléidoscope | `--miroirs 3-16` | ← → miroirs, `c` couleurs, `z` zoom |
+| `aescroller` | Défilant de démo en arc-en-ciel | `TEXTE`, `--barres 0-6` | ↑ ↓ vague, `b` barres |
+| `aewormhole` | Trou de ver : particules aspirées en spirale | `--bras 1-9` | ← → sens, ↑ ↓ particules |
+| `aeblackhole` | Trou noir, disque d'accrétion, lumière courbée | `--inclinaison 2-80` | ↑ ↓ inclinaison |
+| `aegalaxy` | Galaxie spirale de milliers d'étoiles | `--etoiles 500-20000` | ↑ ↓ inclinaison, `z` zoom |
+| `aedna` | Double hélice d'ADN, mutations | `--sequence ACGT…` | ↑ ↓ rotation, `m` mutation |
+| `aepend` | Doubles pendules chaotiques | `--pendules 1-8` | `n` pendule, `r` relancer, `t` traînées |
+| `aefluid` | Encre dans l'eau (simulation de fluide) | `--calme` | glisser remuer, `a` jets, `r` vider |
+| `aeflow` | Particules qui peignent en suivant un courant | `--toile` | `r` nouvelle toile, `c` couleurs, `f` effacement |
+| `aecrystal` | Cristal ou givre qui pousse grain par grain | `--givre` | `g` flocon / givre, `r` recommencer |
+| `aetruchet` | Tuiles de Truchet qui pivotent | `--style arcs\|lignes`, `--taille 4-16` | `s` style, ↑ ↓ taille |
+| `aeweave` | Métier à tisser, tartan rang après rang | `--armure toile\|serge\|satin\|chevron` | `a` armure, `c` tartan |
+
+`aecava` capte le son qui sort de la machine sous Windows et sous macOS 14.6
+ou plus récent (macOS demande l'autorisation d'enregistrer la première fois).
+Sous Linux, ou si la capture échoue, il passe en démo et l'écrit en bas de
+l'écran.
+
+Beaucoup de ces scènes dessinent en « pixels » : deux par case, avec les
+demi-blocs ▀ ▄ et une couleur de fond, ce qui double la finesse verticale.
+Les plus coûteuses (`aevoxel`, `aemetaball3d`, `aeblackhole`, `aefluid`)
+calculent un point sur deux ou trois quand la fenêtre est très grande, pour
+rester fluides.
+
+Pour les développeurs : `AE_SNAPSHOT=120x40:300:image.html aeneon` calcule
+300 images sans écran et enregistre la dernière en HTML, ce qui permet de
+vérifier une scène sans terminal.
+
 ## Plugins branchés dans le shell
 
 Activés par la liste `enabled` de `plugins.toml` (tous par défaut). Ils sont
@@ -99,5 +171,5 @@ n'accepte aucune commande libre.
 ## Pas encore fait
 
 Plugins tiers (installation, permissions déclarées, isolation), `aebonsai`,
-`aepipes`, `aeweather`, `aepomo` de la maquette. La synchronisation de
+`aeweather`, `aepomo` de la maquette. La synchronisation de
 l'historique entre machines (comme atuin sync) n'est pas faite.

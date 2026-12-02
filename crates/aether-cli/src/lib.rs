@@ -13,6 +13,8 @@ pub mod fuzzy;
 pub mod help;
 pub mod json;
 pub mod picker;
+pub mod scene;
+pub mod bigfont;
 pub mod tui;
 pub mod widgets;
 

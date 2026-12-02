@@ -1,6 +1,6 @@
 [package]
 name = "aether-cli"
-description = "Commandes d'Aether : aether-prompt, aethemes et les plugins (aefetch, aecolors, aeclock, aesys, aejump, aefind, aefm, aegit, aepeek, aehelp, aehist, aenote, aeproc, aematrix, aedisk, aeport, aessh, aedocker, aelog, aejson, aehttp, aemeteo, aemusic)"
+description = "Commandes d'Aether : aether-prompt, aethemes et les plugins (aefetch, aecolors, aeclock, aesys, aejump, aefind, aefm, aegit, aepeek, aehelp, aehist, aenote, aeproc, aematrix, aedisk, aeport, aessh, aedocker, aelog, aejson, aehttp, aemeteo, aemusic) et les plugins d'ambiance (aefire, aepipes, aecava…)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -21,6 +21,10 @@ serde_json.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = ["Media_Control", "Foundation"] }
+
+# Capture du son pour aecava (Linux : mode démo, pour ne pas exiger ALSA).
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+cpal = "0.17"
 
 [dev-dependencies]
 tempfile.workspace = true
