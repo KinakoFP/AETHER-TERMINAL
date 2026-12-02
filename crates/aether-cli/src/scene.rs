@@ -172,21 +172,132 @@ impl Rng {
     }
 }
 
+/// Taille des blocs de calcul pour les scènes coûteuses (une image calculée
+/// par bloc de `k × k` pixels) : plein détail en version optimisée, rendu
+/// plus grossier en version de débogage pour que les tests restent rapides.
+pub fn block(w: usize, ph: usize) -> usize {
+    let budget = if cfg!(debug_assertions) { 2_500.0 } else { 40_000.0 };
+    ((w * ph) as f32 / budget).sqrt().ceil().max(1.0) as usize
+}
+
+/// Bruit de valeur lissé en 2D, entre 0 et 1 (relief, nuages, courants).
+pub fn noise2(x: f32, y: f32, seed: u32) -> f32 {
+    fn h(x: i32, y: i32, seed: u32) -> f32 {
+        let mut n = (x as u32).wrapping_mul(374_761_393) ^ (y as u32).wrapping_mul(668_265_263) ^ seed.wrapping_mul(2_246_822_519);
+        n = (n ^ (n >> 13)).wrapping_mul(1_274_126_177);
+        ((n ^ (n >> 16)) & 0xFFFF) as f32 / 65_535.0
+    }
+    let (x0, y0) = (x.floor(), y.floor());
+    let (fx, fy) = (x - x0, y - y0);
+    let (ux, uy) = (fx * fx * (3.0 - 2.0 * fx), fy * fy * (3.0 - 2.0 * fy));
+    let (xi, yi) = (x0 as i32, y0 as i32);
+    let a = h(xi, yi, seed) + (h(xi + 1, yi, seed) - h(xi, yi, seed)) * ux;
+    let b = h(xi, yi + 1, seed) + (h(xi + 1, yi + 1, seed) - h(xi, yi + 1, seed)) * ux;
+    a + (b - a) * uy
+}
+
+/// Plusieurs octaves de [`noise2`] superposées, entre 0 et 1.
+pub fn fbm(x: f32, y: f32, octaves: u32, seed: u32) -> f32 {
+    let (mut sum, mut amp, mut freq, mut norm) = (0.0, 1.0, 1.0, 0.0);
+    for o in 0..octaves {
+        sum += noise2(x * freq, y * freq, seed.wrapping_add(o * 101)) * amp;
+        norm += amp;
+        amp *= 0.5;
+        freq *= 2.0;
+    }
+    sum / norm
+}
+
 /// La grille dessinée à chaque image.
 #[derive(Debug, Clone)]
 pub struct Canvas {
     pub w: usize,
     pub h: usize,
     cells: Vec<(char, Option<Rgb>)>,
+    /// Fond de chaque case (rendu « pixel » en demi-blocs).
+    bgs: Vec<Option<Rgb>>,
 }
 
 impl Canvas {
     pub fn new(w: usize, h: usize) -> Self {
-        Canvas { w, h, cells: vec![(' ', None); w * h] }
+        Canvas { w, h, cells: vec![(' ', None); w * h], bgs: vec![None; w * h] }
     }
 
     pub fn clear(&mut self) {
         self.cells.iter_mut().for_each(|c| *c = (' ', None));
+        self.bgs.iter_mut().for_each(|b| *b = None);
+    }
+
+    /// Hauteur en « pixels » : deux par ligne, grâce aux demi-blocs.
+    pub fn ph(&self) -> usize {
+        self.h * 2
+    }
+
+    /// Un pixel carré : demi-case du haut (`py` pair) ou du bas (impair).
+    /// Deux pixels d'une même case gardent chacun leur couleur.
+    pub fn pixel(&mut self, x: i32, py: i32, color: Rgb) {
+        if py < 0 || !self.inside(x, py / 2) {
+            return;
+        }
+        let i = (py / 2) as usize * self.w + x as usize;
+        let (ch, fg) = self.cells[i];
+        let top = py % 2 == 0;
+        self.cells[i] = match (ch, top) {
+            ('▀', true) => ('▀', Some(color)),
+            ('▀', false) => {
+                self.bgs[i] = Some(color);
+                ('▀', fg)
+            }
+            ('▄', false) => ('▄', Some(color)),
+            ('▄', true) => {
+                self.bgs[i] = fg;
+                ('▀', Some(color))
+            }
+            ('█', _) if fg.is_some() => {
+                self.bgs[i] = if top { fg } else { Some(color) };
+                ('▀', if top { Some(color) } else { fg })
+            }
+            (_, true) => {
+                self.bgs[i] = None;
+                ('▀', Some(color))
+            }
+            (_, false) => {
+                self.bgs[i] = None;
+                ('▄', Some(color))
+            }
+        };
+    }
+
+    /// Trait en pixels entre deux points (coordonnées décimales).
+    pub fn pline(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, color: Rgb) {
+        if !(x0.is_finite() && y0.is_finite() && x1.is_finite() && y1.is_finite()) {
+            return;
+        }
+        let n = (x1 - x0).abs().max((y1 - y0).abs()).ceil().clamp(1.0, 4000.0) as i32;
+        for i in 0..=n {
+            let k = i as f32 / n as f32;
+            self.pixel((x0 + (x1 - x0) * k).round() as i32, (y0 + (y1 - y0) * k).round() as i32, color);
+        }
+    }
+
+    /// Disque plein en pixels.
+    pub fn pdisk(&mut self, x: f32, y: f32, r: f32, color: Rgb) {
+        let r2 = r * r;
+        for py in (y - r).floor() as i32..=(y + r).ceil() as i32 {
+            for px in (x - r).floor() as i32..=(x + r).ceil() as i32 {
+                let (dx, dy) = (px as f32 - x, py as f32 - y);
+                if dx * dx + dy * dy <= r2 {
+                    self.pixel(px, py, color);
+                }
+            }
+        }
+    }
+
+    /// Colore le fond d'une case sans toucher au caractère.
+    pub fn back(&mut self, x: i32, y: i32, color: Rgb) {
+        if self.inside(x, y) {
+            self.bgs[y as usize * self.w + x as usize] = Some(color);
+        }
     }
 
     pub fn inside(&self, x: i32, y: i32) -> bool {
@@ -239,7 +350,16 @@ impl Canvas {
     pub fn row(&self, y: usize) -> String {
         let mut s = String::with_capacity(self.w * 4);
         let mut last: Option<Rgb> = None;
-        for &(ch, color) in &self.cells[y * self.w..(y + 1) * self.w] {
+        let mut last_bg: Option<Rgb> = None;
+        for (i, &(ch, color)) in self.cells[y * self.w..(y + 1) * self.w].iter().enumerate() {
+            let bg = self.bgs[y * self.w + i];
+            if bg != last_bg {
+                match bg {
+                    Some(b) => s.push_str(&format!("\x1b[48;2;{};{};{}m", b.0, b.1, b.2)),
+                    None => s.push_str("\x1b[49m"),
+                }
+                last_bg = bg;
+            }
             if ch != ' ' {
                 if let Some(c) = color {
                     if last != Some(c) {
@@ -250,6 +370,43 @@ impl Canvas {
             }
             s.push(ch);
         }
+        s
+    }
+
+    /// La grille en page HTML (captures d'écran des scènes).
+    pub fn html(&self, bg: Rgb, fg: Rgb) -> String {
+        let css = |c: Rgb| format!("#{:02x}{:02x}{:02x}", c.0, c.1, c.2);
+        let mut s = format!(
+            "<!doctype html><meta charset=utf-8><body style=\"margin:0;background:{}\"><pre style=\"margin:0;font:14px/1.0 Menlo,monospace;color:{}\">",
+            css(bg),
+            css(fg)
+        );
+        for y in 0..self.h {
+            for x in 0..self.w {
+                let i = y * self.w + x;
+                let (ch, col) = self.cells[i];
+                let ch = match ch {
+                    '<' => "&lt;".to_string(),
+                    '>' => "&gt;".to_string(),
+                    '&' => "&amp;".to_string(),
+                    c => c.to_string(),
+                };
+                let mut style = String::new();
+                if let Some(c) = col {
+                    style.push_str(&format!("color:{};", css(c)));
+                }
+                if let Some(b) = self.bgs[i] {
+                    style.push_str(&format!("background:{};", css(b)));
+                }
+                if style.is_empty() {
+                    s.push_str(&ch);
+                } else {
+                    s.push_str(&format!("<span style=\"{style}\">{ch}</span>"));
+                }
+            }
+            s.push('\n');
+        }
+        s.push_str("</pre></body>");
         s
     }
 
@@ -314,6 +471,17 @@ const SPEED_FACTOR: [f32; 5] = [2.2, 1.5, 1.0, 0.65, 0.4];
 
 /// Lance la scène en plein écran jusqu'à q / Échap.
 pub fn run<S: Scene>(name: &str, speed: u32, scene: S) -> ExitCode {
+    // Mode capture pour les développeurs : `AE_SNAPSHOT=120x40:300:image.html`
+    // calcule 300 images sans écran et enregistre la dernière en HTML.
+    if let Ok(spec) = std::env::var("AE_SNAPSHOT") {
+        return match snapshot_to_file(&spec, speed, scene) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("{name} : AE_SNAPSHOT : {e}");
+                ExitCode::from(2)
+            }
+        };
+    }
     match run_inner(speed, scene) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
@@ -471,6 +639,35 @@ fn overlay<S: Scene>(cv: &mut Canvas, scene: &S, cx: &Ctx, paused: bool, help: b
             cv.text(x0 + 4 + kw as i32, y0 + 3 + i as i32, v, c.fg);
         }
     }
+}
+
+/// Calcule `frames` images d'une scène sans écran et renvoie la dernière.
+pub fn snapshot<S: Scene>(scene: &mut S, w: usize, h: usize, frames: u64, colors: Colors) -> Canvas {
+    let mut cx = Ctx::new(colors, 3);
+    cx.rng = Rng::seeded(1);
+    scene.resize(w, h, &mut cx);
+    let mut cv = Canvas::new(w, h);
+    for _ in 0..frames.max(1) {
+        cv.clear();
+        cx.t += 1;
+        scene.tick(&mut cv, &mut cx);
+        if cx.quit {
+            break;
+        }
+    }
+    cv
+}
+
+fn snapshot_to_file<S: Scene>(spec: &str, speed: u32, mut scene: S) -> Result<(), String> {
+    let mut parts = spec.splitn(3, ':');
+    let size = parts.next().unwrap_or("");
+    let frames = parts.next().and_then(|f| f.parse::<u64>().ok()).ok_or("forme attendue : LxH:images:fichier.html")?;
+    let file = parts.next().ok_or("fichier manquant")?;
+    let (w, h) = size.split_once('x').and_then(|(w, h)| Some((w.parse::<usize>().ok()?, h.parse::<usize>().ok()?))).ok_or("taille attendue : 120x40")?;
+    let colors = Colors::current();
+    let _ = speed;
+    let cv = snapshot(&mut scene, w.max(20), h.max(6), frames, colors);
+    std::fs::write(file, cv.html(colors.bg, colors.fg)).map_err(|e| e.to_string())
 }
 
 /// Lecture des options en ligne de commande.
@@ -645,6 +842,30 @@ mod tests {
         c.sprite(0, 0, "a b", (9, 9, 9));
         assert_eq!(c.get(1, 0), ' ');
         c.plot(f32::NAN, 0.0, 'z', (0, 0, 0));
+    }
+
+    #[test]
+    fn pixels_keep_both_halves() {
+        let mut c = Canvas::new(2, 1);
+        c.pixel(0, 0, (1, 1, 1));
+        c.pixel(0, 1, (2, 2, 2));
+        assert_eq!(c.get(0, 0), '▀');
+        assert_eq!(c.row(0), "\x1b[48;2;2;2;2m\x1b[38;2;1;1;1m▀\x1b[49m ");
+        c.pixel(1, 1, (3, 3, 3));
+        c.pixel(1, 0, (4, 4, 4));
+        assert_eq!(c.get(1, 0), '▀');
+        c.pixel(5, 0, (0, 0, 0));
+        c.pixel(0, -1, (0, 0, 0));
+    }
+
+    #[test]
+    fn noise_is_smooth_and_bounded() {
+        for i in 0..500 {
+            let (x, y) = (i as f32 * 0.37, i as f32 * 0.11);
+            let n = fbm(x, y, 4, 7);
+            assert!((0.0..=1.0).contains(&n));
+            assert!((noise2(x, y, 3) - noise2(x + 0.01, y, 3)).abs() < 0.05);
+        }
     }
 
     #[test]

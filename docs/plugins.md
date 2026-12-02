@@ -50,11 +50,45 @@ détaille chacune.
 | `aecava` | Visualiseur audio du son de la machine (ou du micro) | `--source systeme\|micro`, `--demo` | `s` style, `m` miroir, ↑ ↓ sensibilité |
 | `aeboids` | Nuée d'oiseaux qui fuit la souris | `--nuee 10-400` | `+` `-` oiseaux, `t` traînées |
 | `aepipes` | Tuyaux qui serpentent (façon pipes.sh) | `--tuyaux 1-30`, `--type fin\|epais\|double\|arrondi\|ascii\|points`, `--droit 2-40`, `--change` | `t` type, `n` tuyau, `c` couleurs, `r` vider |
+| `aeforest` | Forêt en parallaxe, brume ; lucioles la nuit | `--nuit` | ← → marche, `n` jour / nuit, `b` brume |
+| `aebonsai` | Bonsaï qui pousse, fleurit et perd ses pétales | `--graine N`, `--saison printemps\|ete\|automne` | `r` autre arbre, `s` saison |
+| `aegarden` | Jardin sans fin : fleurs qui poussent et fanent, abeilles | `--fleurs 3-80` | clic planter, `p` pluie |
+| `aeaurora` | Aurore boréale sur un paysage enneigé | `--couleurs nature\|theme\|feu` | ↑ ↓ intensité, `c` couleurs |
+| `aeocean` | Sous la mer : rayons, méduses, algues, bulles | `--abysses` | clic bulles, `m` méduse, `a` abysses |
+| `aesand` | Sablier en vraie physique de sable ; minuteur | `--minutes 1-120` | `r` retourner |
+| `aesynth` | Route synthwave : grille, montagnes, soleil à bandes | `--style outrun\|vapeur\|theme` | ← → virer, ↑ ↓ vitesse, `c` style |
+| `aetrain` | Train dans la campagne, du jour à la nuit | `--nuit`, `--wagons 1-20` | ← → vitesse, `n` avancer l'heure |
+| `aerainwin` | Vitre sous la pluie, ville floue derrière | `--averse 1-10`, `--cadre` | ↑ ↓ pluie, `f` cadre, clic essuyer |
+| `aeneon` | Enseigne au néon avec ton texte (lignes séparées par `\|`) | `TEXTE`, `--couleur rose\|cyan\|vert\|jaune\|accent\|rouge` | `c` couleur, `m` mur |
+| `aevoxel` | Survol d'un paysage en voxels | `--manuel` | ← → tourner, ↑ ↓ altitude, `m` pilote |
+| `aemetaball3d` | Gouttes liquides en 3D qui fusionnent | `--gouttes 2-10`, `--chrome` | ↑ ↓ gouttes, `c` chrome |
+| `aekaleido` | Kaléidoscope | `--miroirs 3-16` | ← → miroirs, `c` couleurs, `z` zoom |
+| `aescroller` | Défilant de démo en arc-en-ciel | `TEXTE`, `--barres 0-6` | ↑ ↓ vague, `b` barres |
+| `aewormhole` | Trou de ver : particules aspirées en spirale | `--bras 1-9` | ← → sens, ↑ ↓ particules |
+| `aeblackhole` | Trou noir, disque d'accrétion, lumière courbée | `--inclinaison 2-80` | ↑ ↓ inclinaison |
+| `aegalaxy` | Galaxie spirale de milliers d'étoiles | `--etoiles 500-20000` | ↑ ↓ inclinaison, `z` zoom |
+| `aedna` | Double hélice d'ADN, mutations | `--sequence ACGT…` | ↑ ↓ rotation, `m` mutation |
+| `aepend` | Doubles pendules chaotiques | `--pendules 1-8` | `n` pendule, `r` relancer, `t` traînées |
+| `aefluid` | Encre dans l'eau (simulation de fluide) | `--calme` | glisser remuer, `a` jets, `r` vider |
+| `aeflow` | Particules qui peignent en suivant un courant | `--toile` | `r` nouvelle toile, `c` couleurs, `f` effacement |
+| `aecrystal` | Cristal ou givre qui pousse grain par grain | `--givre` | `g` flocon / givre, `r` recommencer |
+| `aetruchet` | Tuiles de Truchet qui pivotent | `--style arcs\|lignes`, `--taille 4-16` | `s` style, ↑ ↓ taille |
+| `aeweave` | Métier à tisser, tartan rang après rang | `--armure toile\|serge\|satin\|chevron` | `a` armure, `c` tartan |
 
 `aecava` capte le son qui sort de la machine sous Windows et sous macOS 14.6
 ou plus récent (macOS demande l'autorisation d'enregistrer la première fois).
 Sous Linux, ou si la capture échoue, il passe en démo et l'écrit en bas de
 l'écran.
+
+Beaucoup de ces scènes dessinent en « pixels » : deux par case, avec les
+demi-blocs ▀ ▄ et une couleur de fond, ce qui double la finesse verticale.
+Les plus coûteuses (`aevoxel`, `aemetaball3d`, `aeblackhole`, `aefluid`)
+calculent un point sur deux ou trois quand la fenêtre est très grande, pour
+rester fluides.
+
+Pour les développeurs : `AE_SNAPSHOT=120x40:300:image.html aeneon` calcule
+300 images sans écran et enregistre la dernière en HTML, ce qui permet de
+vérifier une scène sans terminal.
 
 ## Plugins branchés dans le shell
 
