@@ -409,6 +409,8 @@ fn appearance_edit(key: &str, value: &serde_json::Value) -> Result<AppearanceEdi
             ("appearance.toml", &["background", "dim"], ((d * 100.0).round() / 100.0).into())
         }
         "background.fit" => ("appearance.toml", &["background", "fit"], text(&["cover", "contain", "center", "tile"])?),
+        "effects.crt" => ("appearance.toml", &["effects", "crt"], text(&["off", "subtle", "strong"])?),
+        "effects.cursor_trail" => ("appearance.toml", &["effects", "cursor_trail"], boolean()?),
         "animations.enabled" => ("animations.toml", &["enabled"], boolean()?),
         "general.launch_at_startup" => ("main.toml", &["general", "launch_at_startup"], boolean()?),
         "startup.window" => ("main.toml", &["startup", "window"], text(&["default", "windowed", "maximized", "fullscreen"])?),

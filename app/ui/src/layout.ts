@@ -284,3 +284,29 @@ export function toGrid(node: LayoutNode, name: (pane: number) => string): { grid
   );
   return { grid, columns: sizes(xs), rows: sizes(ys) };
 }
+
+/**
+ * Place de chaque fenêtre affichée dans un rectangle (proportions de l'écran
+ * par défaut). Dans un groupe à onglets, seule la fenêtre affichée compte.
+ */
+export function layoutRects(node: LayoutNode, area: Rect = { x: 0, y: 0, w: 1, h: 1 }): Map<number, Rect> {
+  const out = new Map<number, Rect>();
+  const walk = (n: LayoutNode, r: Rect) => {
+    if (n.type === "leaf") {
+      out.set(n.pane, r);
+      return;
+    }
+    const ratio = clampRatio(n.ratio);
+    if (n.dir === "row") {
+      const wa = r.w * ratio;
+      walk(n.a, { x: r.x, y: r.y, w: wa, h: r.h });
+      walk(n.b, { x: r.x + wa, y: r.y, w: r.w - wa, h: r.h });
+    } else {
+      const ha = r.h * ratio;
+      walk(n.a, { x: r.x, y: r.y, w: r.w, h: ha });
+      walk(n.b, { x: r.x, y: r.y + ha, w: r.w, h: r.h - ha });
+    }
+  };
+  walk(node, area);
+  return out;
+}

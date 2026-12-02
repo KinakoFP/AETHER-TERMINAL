@@ -14,6 +14,7 @@ version = "0.1.0"
 dependencies = [
  "aether-config",
  "aether-prompt",
+ "aether-shells",
  "chrono",
  "crossterm",
  "serde",
@@ -23,6 +24,7 @@ dependencies = [
  "toml_edit 0.22.27",
  "trash",
  "unicode-width",
+ "windows 0.62.2",
 ]
 
 [[package]]

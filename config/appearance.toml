@@ -98,3 +98,10 @@ blur = 0
 dim = 0.25
 # "cover" (remplit), "contain" (entière), "center", "tile" (mosaïque).
 fit = "cover"
+
+[effects]
+# Écran cathodique : "off", "subtle" (lignes fines, vignette légère) ou
+# "strong" (lignes marquées, lueur, léger scintillement). Ctrl+Shift+A › Effets.
+crt = "off"
+# Traînée du curseur quand il saute d'un endroit à l'autre (façon Neovide).
+cursor_trail = false

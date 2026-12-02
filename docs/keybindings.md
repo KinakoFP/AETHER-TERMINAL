@@ -37,6 +37,7 @@ Alt+1…9 est aussi l'argument numérique de Readline et PSReadLine, et Alt+D
 | `tab.next` / `tab.prev` | Ctrl+Tab / Ctrl+Shift+Tab | Changer d'onglet |
 | `tab.move.left` / `tab.move.right` | — | Réordonner les onglets |
 | `tab.goto.1` … `tab.goto.9` | Ctrl+1 … Ctrl+9 | Aller à l'onglet (espace) n, créé s'il n'existe pas |
+| `workspace.overview` | Alt+E | **Vue d'ensemble des espaces** : une carte par espace avec ses fenêtres en miniatures vivantes. Clic ou Entrée : aller à l'espace ; clic sur une fenêtre : y aller ; **glisser une fenêtre sur une autre carte** : l'y déplacer (sur « + » : nouvel espace) ; flèches, 1 à 9, Échap |
 | `pane.split.horizontal` | Alt+Shift+D | Nouveau panneau **en dessous** |
 | `pane.split.vertical` | Alt+D | Nouveau panneau **à droite** |
 | `pane.close` | Ctrl+Q, Alt+Q, Ctrl+Shift+X | Fermer le panneau courant (son shell est arrêté, sans question) |

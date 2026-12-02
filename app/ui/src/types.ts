@@ -186,6 +186,7 @@ export interface Config {
     prompt: { style: PromptStyle | null };
     tiling: { layout: Arrangement; master_ratio: number };
     background: { image: string; blur: number; dim: number; fit: "cover" | "contain" | "center" | "tile" };
+    effects: { crt: "off" | "subtle" | "strong"; cursor_trail: boolean };
   };
   animations: {
     enabled: boolean;

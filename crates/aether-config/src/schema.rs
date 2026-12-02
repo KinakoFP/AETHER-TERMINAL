@@ -497,6 +497,28 @@ pub struct Appearance {
     pub tiling: Tiling,
     /// Image derrière les fenêtres.
     pub background: Background,
+    /// Effets visuels : écran cathodique, traînée du curseur.
+    pub effects: Effects,
+}
+
+/// Imitation d'un écran cathodique (lignes de balayage, vignette, lueur).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Crt {
+    #[default]
+    Off,
+    /// Lignes fines et vignette légère : lisible toute la journée.
+    Subtle,
+    /// Lignes marquées, lueur des caractères, léger scintillement.
+    Strong,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Effects {
+    pub crt: Crt,
+    /// Le curseur laisse une traînée quand il saute (façon Neovide).
+    pub cursor_trail: bool,
 }
 
 /// Façon de ranger les fenêtres d'un espace.
@@ -585,6 +607,7 @@ impl Default for Appearance {
             prompt: PromptOverride::default(),
             tiling: Tiling::default(),
             background: Background::default(),
+            effects: Effects::default(),
         }
     }
 }

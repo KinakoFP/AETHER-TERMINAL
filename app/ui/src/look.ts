@@ -416,6 +416,19 @@ export class LookPanel {
       chipRow([["slide", "Glisse"], ["fade", "Fondu"], ["none", "Aucune"]], an.enabled ? an.workspaces : "none", "animations.workspaces"),
     );
 
+    // ------------------------------------------------------ effets visuels
+    const fx = cfg.appearance.effects ?? { crt: "off", cursor_trail: false };
+    const trailBtn = h("button", { type: "button", class: `lk-chip wide${fx.cursor_trail ? " on" : ""}`, "aria-pressed": String(fx.cursor_trail) }, fx.cursor_trail ? "Traînée du curseur : oui" : "Traînée du curseur : non");
+    trailBtn.onclick = () => this.set([["effects.cursor_trail", !fx.cursor_trail]]);
+    const visual = this.section(
+      "Effets visuels",
+      h("span", { class: "lk-label" }, "Écran cathodique (CRT)"),
+      chipRow([["off", "Aucun"], ["subtle", "Discret"], ["strong", "Rétro"]], fx.crt, "effects.crt"),
+      h("span", { class: "lk-desc" }, "Lignes de balayage et vignette ; « Rétro » ajoute la lueur et un léger scintillement."),
+      h("div", { class: "lk-chips" }, trailBtn),
+      h("span", { class: "lk-desc" }, "Le curseur laisse une traînée quand il saute d'un endroit à l'autre."),
+    );
+
     // ----------------------------------------------------------- confort
     const restore = cfg.main.session.restore;
     const restoreBtn = h("button", { type: "button", class: `lk-chip wide${restore ? " on" : ""}`, "aria-pressed": String(restore) }, restore ? "Rouvrir la session : oui" : "Rouvrir la session : non");
@@ -565,7 +578,8 @@ export class LookPanel {
       wallpaper,
       topbar,
       this.section("Ligne de commande", prompts, moreBtn),
-      h("div", { class: "lk-split" }, animations, comfort),
+      h("div", { class: "lk-split" }, animations, visual),
+      comfort,
     );
 
     // ------------------------------------------------------------- résumé

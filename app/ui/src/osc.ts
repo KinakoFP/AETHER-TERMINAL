@@ -40,3 +40,37 @@ export function parseOsc133(data: string): Osc133 | null {
   const n = Number.parseInt(parts[1], 10);
   return { kind: "end", code: Number.isFinite(n) ? n : null };
 }
+
+/** Taille maximale d'une copie demandée par OSC 52 (en caractères base64). */
+const OSC52_MAX = 1_400_000;
+
+/**
+ * OSC 52 ; c ; base64   copie dans le presse-papiers (aejson, aedisk, vim, tmux…).
+ * Les demandes de lecture (« ? ») sont ignorées : un programme ne lit jamais
+ * le presse-papiers de l'utilisateur.
+ */
+export function parseOsc52(data: string): string | null {
+  const semi = data.indexOf(";");
+  if (semi < 0) return null;
+  const target = data.slice(0, semi);
+  const payload = data.slice(semi + 1);
+  if (target !== "" && !/^[cps0-7]+$/.test(target)) return null;
+  if (payload === "?" || payload.length > OSC52_MAX) return null;
+  try {
+    const bin = atob(payload);
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * OSC 6973 ; open ; <profil>   propre à Aether : un plugin (aessh) demande
+ * l'ouverture d'une fenêtre avec un profil existant. Rien d'autre n'est accepté.
+ */
+export function parseOsc6973(data: string): { kind: "open"; profile: string } | null {
+  const [verb, profile] = data.split(";");
+  if (verb !== "open" || !profile || !/^[\w.-]{1,80}$/.test(profile)) return null;
+  return { kind: "open", profile };
+}

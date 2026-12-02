@@ -53,6 +53,12 @@ const SUGGESTIONS: [string, string][] = [
   ["aefm", "fichiers"],
   ["aehist stats", "historique"],
   ["aenote", "notes"],
+  ["aelog app.log", "journal"],
+  ["aedocker", "conteneurs"],
+  ["aeport", "ports"],
+  ["aemeteo --watch", "météo"],
+  ["aemusic", "musique"],
+  ["aedisk", "disque"],
 ];
 
 export class LayoutEditor {

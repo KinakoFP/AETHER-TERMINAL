@@ -11,8 +11,10 @@ pub mod data;
 pub mod fetch;
 pub mod fuzzy;
 pub mod help;
+pub mod json;
 pub mod picker;
 pub mod tui;
+pub mod widgets;
 
 /// Texte coloré (couleur hexadécimale du thème).
 pub fn paint(hex: &str, text: &str) -> String {
@@ -93,9 +95,9 @@ impl Drop for FullScreen {
     }
 }
 
-/// Chiffres en blocs (5 lignes), pour aeclock.
+/// Chiffres en blocs (5 lignes), pour aeclock et aemeteo (aussi « - », « ° » et « C »).
 pub fn big_text(s: &str) -> [String; 5] {
-    const GLYPHS: [(char, [&str; 5]); 12] = [
+    const GLYPHS: [(char, [&str; 5]); 15] = [
         ('0', ["###", "#.#", "#.#", "#.#", "###"]),
         ('1', [".#.", "##.", ".#.", ".#.", "###"]),
         ('2', ["###", "..#", "###", "#..", "###"]),
@@ -108,6 +110,9 @@ pub fn big_text(s: &str) -> [String; 5] {
         ('9', ["###", "#.#", "###", "..#", "###"]),
         (':', [".", "#", ".", "#", "."]),
         (' ', [".", ".", ".", ".", "."]),
+        ('-', ["...", "...", "###", "...", "..."]),
+        ('°', ["##", "##", "..", "..", ".."]),
+        ('C', ["###", "#..", "#..", "#..", "###"]),
     ];
     let mut rows: [String; 5] = Default::default();
     for (i, ch) in s.chars().enumerate() {

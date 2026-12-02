@@ -225,7 +225,7 @@ La session est enregistrée dans `session.json` (dossier d'Aether) : la
 disposition et le dossier de chaque fenêtre, jamais le contenu des
 terminaux. Les commandes en cours ne sont pas relancées.
 
-## Disposition, fond d'écran (appearance.toml)
+## Disposition, fond d'écran, effets (appearance.toml)
 
 ```toml
 [tiling]
@@ -237,7 +237,16 @@ image = ""             # chemin d'une image ; Ctrl+Shift+A › Fond d'écran ›
 blur = 0               # 0 à 40 px
 dim = 0.25             # 0 à 0.9
 fit = "cover"          # "cover", "contain", "center", "tile"
+
+[effects]
+crt = "off"            # écran cathodique : "off", "subtle", "strong"
+cursor_trail = false   # traînée du curseur quand il saute (façon Neovide)
 ```
+
+`[effects]` se règle aussi dans Ctrl+Shift+A › Effets visuels. « subtle »
+ajoute des lignes de balayage fines et une vignette légère ; « strong » les
+marque davantage, fait luire les caractères et scintiller l'écran (coupé si
+les animations sont désactivées ou si le système demande moins de mouvement).
 
 Le panneau Apparence crée aussi un thème « Fond d'écran »
 (`themes/custom/fond-ecran.toml`) aux couleurs de l'image : fond sombre

@@ -36,7 +36,10 @@ describe("labels", () => {
       const l = labels(n);
       expect(l.length).toBe(n);
       expect(new Set(l).size).toBe(n);
-      for (const a of l) for (const b of l) if (a !== b) expect(b.startsWith(a)).toBe(false);
+      // Triées, une étiquette préfixe d'une autre serait juste avant une qui la prolonge.
+      const sorted = [...l].sort();
+      const clash = sorted.find((a, i) => i + 1 < sorted.length && sorted[i + 1].startsWith(a));
+      expect(clash).toBeUndefined();
     }
   });
 });

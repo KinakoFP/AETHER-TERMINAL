@@ -60,6 +60,10 @@
     "title": "Aller à l'espace 9 (le crée s'il n'existe pas)"
   },
   {
+    "id": "workspace.overview",
+    "title": "Vue d'ensemble des espaces (miniatures vivantes, glisser une fenêtre d'un espace à l'autre)"
+  },
+  {
     "id": "pane.split.horizontal",
     "title": "Diviser horizontalement (nouveau panneau en dessous)"
   },

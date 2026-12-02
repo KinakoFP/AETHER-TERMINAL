@@ -20,6 +20,7 @@ export const ACTION_IDS = [
   "tab.goto.7",
   "tab.goto.8",
   "tab.goto.9",
+  "workspace.overview",
   "pane.split.horizontal",
   "pane.split.vertical",
   "pane.close",

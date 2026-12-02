@@ -121,6 +121,8 @@ Windows et Linux et publie l'exécutable et les installateurs en artefacts.
 | ✅ | Liens et chemins | Ctrl+clic : URL dans le navigateur, `fichier:ligne:col` dans l'éditeur ; liens OSC 8 |
 | ✅ | Mode copie au clavier | Ctrl+Shift+Espace, déplacements façon vi |
 | ✅ | Mode hints | Ctrl+Shift+H : lettres sur les URL, chemins, hash, IP… visibles ; copier, ouvrir ou insérer sans souris |
+| ✅ | Vue d'ensemble des espaces | Alt+E : tous les espaces en miniatures vivantes ; clic pour y aller, glisser une fenêtre d'un espace à l'autre |
+| ✅ | Effets visuels | écran cathodique (lignes de balayage, vignette, lueur, scintillement) et traînée du curseur, dans Ctrl+Shift+A › Effets visuels |
 | ✅ | Suggestions grisées | fin de commande d'après l'historique, → pour accepter : PowerShell, Fish, Zsh (intégrée si zsh-autosuggestions manque) et Bash (dessinée par Aether) |
 | ✅ | Règles de fenêtres | `rules.toml` façon windowrule : bordure, voile, étiquette, thème, opacité, confirmation, notification selon l'hôte SSH, la commande, le dossier, le profil ; éditeur dans Apparence › Règles |
 | ✅ | Images dans le terminal | Sixel et protocole iTerm (addon image de xterm.js) |
@@ -146,7 +148,7 @@ Windows et Linux et publie l'exécutable et les installateurs en artefacts.
 | ✅ | Git Bash | détecté |
 | ✅ | Bash, Zsh, Fish | via WSL/Git Bash ou profil perso ; `aether-prompt init <shell>` |
 | ✅ | SSH | un profil par hôte de `~/.ssh/config`, reconnexion automatique |
-| 🟡 | Plugins | fournis : `aefetch`, `aecolors`, `aeclock`, `aesys`, `aegit`, `aepeek`, `aehelp`, `aeproc`, `aenote`, `aematrix` ; gestionnaire de fichiers `aefm` ; dans le shell : `aejump`, `aefind`, `aesuggest`, `aefiles` (fonctions `aefm`/`aefiles`), `aehist`, `aenote` ([docs/plugins.md](docs/plugins.md)) ; plugins tiers avec permissions : non commencé |
+| 🟡 | Plugins | fournis : `aefetch`, `aecolors`, `aeclock`, `aesys`, `aegit`, `aepeek`, `aehelp`, `aeproc`, `aenote`, `aematrix`, `aedisk`, `aeport`, `aessh`, `aedocker`, `aelog`, `aejson`, `aehttp`, `aemeteo`, `aemusic` ; gestionnaire de fichiers `aefm` ; dans le shell : `aejump`, `aefind`, `aesuggest`, `aefiles` (fonctions `aefm`/`aefiles`), `aehist`, `aenote` ([docs/plugins.md](docs/plugins.md)) ; plugins tiers avec permissions : non commencé |
 | 🟡 | Git, monitoring | branche git dans le prompt ; `aesys` en commande ; pas encore dans la barre d'état |
 
 ### Phase 5 — Qualité

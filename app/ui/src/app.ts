@@ -8,6 +8,7 @@ import { KeyMap, prettyChord } from "./keys";
 import {
   allPanes,
   arranged,
+  layoutRects,
   clampRatio,
   cascade,
   cycle,
@@ -37,6 +38,7 @@ import { formatDuration, type Block, type Finished } from "./blocks";
 import { slug } from "./gridedit";
 import { themeFromImage } from "./wallpaper";
 import { LookPanel } from "./look";
+import { Overview, type OverviewHost, type OverviewSpace } from "./overview";
 import { Palette, type PaletteItem } from "./palette";
 import { TerminalPane, type PaneHost } from "./pane";
 import type { PaneFacts } from "./rules";
@@ -121,6 +123,7 @@ export class App implements PaneHost {
   private searchBar = new SearchBar();
   private studio = new Studio(this);
   private look = new LookPanel(this);
+  private overview = new Overview(this.overviewHost());
   private pendingExits = new Map<number, number | null>();
   /** Fenêtre spéciale (Alt+²) : un espace à part, par-dessus les autres. */
   private scratch: Tab | null = null;
@@ -389,6 +392,19 @@ export class App implements PaneHost {
 
   notice(text: string, kind: "info" | "error" | "success" = "info"): void {
     toast(text, kind, kind === "error" ? 5000 : kind === "success" ? 3000 : 1800);
+  }
+
+  /** OSC 6973 (aessh « w ») : une fenêtre à côté, avec un profil qui existe déjà. */
+  openProfile(pane: TerminalPane, profileId: string): void {
+    const profile = this.profiles().find((p) => p.id === profileId);
+    if (!profile) {
+      this.notice(`Profil « ${profileId} » inconnu : relancez Aether après avoir modifié ~/.ssh/config`, "error");
+      return;
+    }
+    const tab = this.tabOf(pane);
+    if (tab && tab !== this.cur()) return;
+    if (tab && tab.active !== pane.id) this.focusPane(tab, pane.id);
+    void this.split("row", profile.id);
   }
 
   openSearch(pane: TerminalPane): void {
@@ -701,6 +717,107 @@ export class App implements PaneHost {
     tab.panes.get(tab.active)?.focus();
   }
 
+  /** Ce que la vue d'ensemble (Alt+E) montre et ce qu'elle peut faire. */
+  private overviewHost(): OverviewHost {
+    return {
+      spaces: () => this.tabs.map((tab, i) => this.overviewSpace(tab, i)),
+      aspect: () => {
+        const r = this.workspace.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 ? r.width / r.height : 16 / 9;
+      },
+      go: (i) => {
+        if (i !== this.activeTab) this.selectTab(i);
+        this.flashWorkspace(i + 1);
+      },
+      goPane: (i, id) => {
+        const tab = this.tabs[i];
+        if (!tab) return;
+        if (i !== this.activeTab) this.selectTab(i);
+        this.focusPane(tab, id);
+      },
+      movePane: (id, from, to) => this.movePaneToTab(id, from, to),
+      newSpace: () => void this.newTab(null),
+    };
+  }
+
+  private overviewSpace(tab: Tab, i: number): OverviewSpace {
+    const area = this.workspace.getBoundingClientRect();
+    const W = area.width || 1;
+    const H = area.height || 1;
+    const rects = new Map<number, { x: number; y: number; w: number; h: number }>();
+    if (tab.zoomed != null) rects.set(tab.zoomed, { x: 0, y: 0, w: 1, h: 1 });
+    else if (!tab.free) for (const [id, r] of layoutRects(arranged(tab.root, tab.arrangement, tab.masterRatio))) rects.set(id, r);
+    const floating = new Set<number>();
+    if (tab.zoomed == null) {
+      for (const [id, r] of tab.floating) {
+        floating.add(id);
+        rects.set(id, { x: r.x / W, y: r.y / H, w: r.w / W, h: r.h / H });
+      }
+    }
+    const panes = [...rects]
+      .filter(([id]) => tab.panes.has(id))
+      .map(([id, rect]) => {
+        const p = tab.panes.get(id)!;
+        return {
+          id,
+          title: this.headTitle(p),
+          rect,
+          lines: p.snapshot(),
+          active: id === tab.active,
+          exited: p.exited,
+          floating: floating.has(id),
+          border: p.rules.border,
+          label: p.rules.label,
+        };
+      });
+    const first = tab.panes.get(tab.active) ?? [...tab.panes.values()][0];
+    return { name: first ? first.displayTitle : "", active: i === this.activeTab, panes, hidden: tab.panes.size - panes.length };
+  }
+
+  /** Déplace une fenêtre vers un autre espace (`to` = nombre d'espaces : un nouvel espace). */
+  private movePaneToTab(paneId: number, from: number, to: number): void {
+    const src = this.tabs[from];
+    const pane = src?.panes.get(paneId);
+    if (!src || !pane || from === to) return;
+    // Retrait de l'espace d'origine.
+    src.panes.delete(paneId);
+    src.floating.delete(paneId);
+    src.restore.delete(paneId);
+    if (src.zoomed === paneId) src.zoomed = null;
+    if (inTree(src, paneId)) {
+      const rest = removePane(src.root, paneId);
+      if (rest) src.root = rest;
+    }
+    pane.el.classList.remove("floating");
+    Object.assign(pane.el.style, { left: "", top: "", width: "", height: "", zIndex: "" });
+    // Arrivée à côté de la fenêtre active de l'espace visé, ou dans un nouvel espace.
+    let dst = this.tabs[to];
+    if (!dst) {
+      dst = this.makeTab(leaf(paneId), [pane], paneId);
+      this.tabs.push(dst);
+      this.workspace.append(dst.view);
+    } else {
+      dst.root = splitPane(dst.root, inTree(dst, dst.active) ? dst.active : this.tiledAnchor(dst), paneId, "row");
+      dst.panes.set(paneId, pane);
+      dst.last = dst.active;
+      dst.active = paneId;
+      dst.zoomed = null;
+    }
+    if (src.panes.size === 0) {
+      src.view.remove();
+      this.tabs.splice(this.tabs.indexOf(src), 1);
+    } else {
+      if (!src.panes.has(src.active)) src.active = this.tiledAnchor(src);
+      if (src.last === paneId) src.last = null;
+      this.renderLayout(src);
+    }
+    const index = this.tabs.indexOf(dst);
+    this.renderLayout(dst);
+    this.selectTab(index);
+    pane.focus();
+    this.flashWorkspace(index + 1, `fenêtre → espace ${index + 1}`);
+  }
+
   /** Met une fenêtre à la position `to` (0 = première) de l'ordre du groupe. */
   private movePaneTo(tab: Tab, id: number, to: number): void {
     const order = paneOrder(tab.root);
@@ -766,7 +883,7 @@ export class App implements PaneHost {
   }
 
   handleKey(e: KeyboardEvent): boolean {
-    if (this.palette.open || this.studio.open || this.look.open) return false;
+    if (this.palette.open || this.studio.open || this.look.open || this.overview.open) return false;
     const action = this.keys.match(e);
     if (!action) return false;
     // Ctrl+Shift+C sans sélection : laisser passer au shell.
@@ -920,6 +1037,7 @@ export class App implements PaneHost {
     },
     "copy.mode": () => this.activePane()?.enterCopyMode(),
     "hints.mode": () => void this.activePane()?.enterHintMode(),
+    "workspace.overview": () => this.overview.toggle(),
     "wallpaper.pick": () => this.pickWallpaper(),
     "layout.save": () => this.saveLayoutDialog(),
     "layout.editor": () => this.look.show("layouts"),

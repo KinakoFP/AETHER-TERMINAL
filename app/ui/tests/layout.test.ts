@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cycle, leaf, moveItem, panes, removePane, splitPane, swapPanes, clampRatio, neighbor } from "../src/layout";
+import { cycle, leaf, moveItem, panes, removePane, splitPane, swapPanes, clampRatio, neighbor, layoutRects, type LayoutNode } from "../src/layout";
 
 describe("layout", () => {
   it("divise et liste les panneaux dans l'ordre", () => {
@@ -156,5 +156,16 @@ describe("arbre → grille", () => {
     expect(g.grid).toEqual(["p1 p2 p4", "p1 p5 p6", "p1 p3 p3"]);
     expect(g.columns).toEqual([50, 25, 25]);
     expect(g.rows).toEqual([25, 25, 50]);
+  });
+});
+
+describe("layoutRects", () => {
+  it("découpe l'écran selon l'arbre", () => {
+    const tree: LayoutNode = { type: "split", dir: "row", ratio: 0.5, a: leaf(1), b: { type: "split", dir: "column", ratio: 0.25, a: { type: "leaf", pane: 2, stack: [2, 3] }, b: leaf(4) } };
+    const r = layoutRects(tree);
+    expect(r.get(1)).toEqual({ x: 0, y: 0, w: 0.5, h: 1 });
+    expect(r.get(2)).toEqual({ x: 0.5, y: 0, w: 0.5, h: 0.25 });
+    expect(r.get(4)).toEqual({ x: 0.5, y: 0.25, w: 0.5, h: 0.75 });
+    expect(r.has(3)).toBe(false);
   });
 });

@@ -11,7 +11,8 @@ import { move, span, type BufferView, type Pos } from "./copymode";
 import * as ipc from "./ipc";
 import { ACTION_LABEL, HINT_ACTIONS, canOpen, findHints, labels, type HintAction, type HintMatch } from "./hints";
 import { findLinks, type Found } from "./links";
-import { parseOsc133, parseOsc7, parseOsc9 } from "./osc";
+import { parseOsc133, parseOsc52, parseOsc6973, parseOsc7, parseOsc9 } from "./osc";
+import { convexHull, corners, isJump, trailProgress, type Pt } from "./trail";
 import { firstWord, sharedHistory, suggestFor } from "./suggest";
 import { NO_EFFECTS, ruleEffects, sshHostOf, sshHostOfCommand, type PaneFacts, type RuleEffects } from "./rules";
 import { effectiveOpacity, xtermTheme } from "./theme";
@@ -44,6 +45,8 @@ export interface PaneHost {
   /** Mode copie : « / » ouvre la recherche. */
   openSearch(pane: TerminalPane): void;
   notice(text: string, kind?: "info" | "error"): void;
+  /** Un programme demande une fenêtre avec un profil existant (OSC 6973, aessh). */
+  openProfile(pane: TerminalPane, profileId: string): void;
 }
 
 /** Racine de la distribution d'un profil WSL, vue de Windows. */
@@ -118,6 +121,11 @@ export class TerminalPane {
   /** Début de la saisie (fin du prompt marquée par OSC 133;B), en coordonnées du tampon. */
   private inputStart: { x: number; y: number } | null = null;
   private ghost: HTMLSpanElement | null = null;
+  private trail: HTMLCanvasElement | null = null;
+  private trailFrom: { x: number; y: number } | null = null;
+  private trailFrame = 0;
+  /** Instants des derniers déplacements du curseur (pour ignorer les sorties en rafale). */
+  private trailMoves: number[] = [];
   private ghostText = "";
   private ghostQueued = false;
   private reconnectTimer: number | undefined;
@@ -281,7 +289,10 @@ export class TerminalPane {
       }),
       // Les étiquettes ne suivent pas le texte : elles disparaissent s'il bouge.
       this.term.onScroll(() => this.exitHintMode()),
-      this.term.onCursorMove(() => this.queueGhost()),
+      this.term.onCursorMove(() => {
+        this.queueGhost();
+        this.cursorMoved();
+      }),
       this.term.onWriteParsed(() => this.queueGhost()),
       this.term.onResize(() => this.exitHintMode()),
       this.term.onTitleChange((t) => {
@@ -307,6 +318,18 @@ export class TerminalPane {
         const p = parseOsc9(data);
         if (p) this.setCwd(p);
         return p != null;
+      }),
+      this.term.parser.registerOscHandler(52, (data) => {
+        const text = parseOsc52(data);
+        if (text != null && text !== "") {
+          this.host.copy(text);
+        }
+        return true;
+      }),
+      this.term.parser.registerOscHandler(6973, (data) => {
+        const r = parseOsc6973(data);
+        if (r) this.host.openProfile(this, r.profile);
+        return true;
       }),
       this.term.parser.registerOscHandler(133, (data) => {
         const r = parseOsc133(data);
@@ -608,6 +631,71 @@ export class TerminalPane {
       this.ghostQueued = false;
       this.renderGhost();
     });
+  }
+
+  /** Traînée du curseur ([effects] cursor_trail) quand il saute. */
+  private cursorMoved(): void {
+    const b = this.term.buffer.active;
+    const to = { x: b.cursorX, y: b.cursorY };
+    const from = this.trailFrom;
+    this.trailFrom = to;
+    const now = performance.now();
+    this.trailMoves = this.trailMoves.filter((t) => now - t < 120);
+    this.trailMoves.push(now);
+    if (!from || !this.host.config().appearance.effects?.cursor_trail || this.copy || this.hints) return;
+    // Une commande qui écrit beaucoup déplace le curseur sans arrêt : pas de traînée.
+    if (this.trailMoves.length > 3 || b.viewportY !== b.baseY || !isJump(from, to)) return;
+    if (document.documentElement.classList.contains("no-anim")) return;
+    this.animateTrail(from, to);
+  }
+
+  private animateTrail(from: Pt, to: Pt): void {
+    const screen = this.term.element?.querySelector<HTMLElement>(".xterm-screen");
+    if (!screen) return;
+    if (!this.trail) {
+      this.trail = h("canvas", { class: "cursor-trail", "aria-hidden": "true" });
+      screen.parentElement?.append(this.trail);
+    }
+    const c = this.trail;
+    const dpr = window.devicePixelRatio || 1;
+    const W = screen.clientWidth;
+    const H = screen.clientHeight;
+    if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) {
+      c.width = Math.round(W * dpr);
+      c.height = Math.round(H * dpr);
+    }
+    Object.assign(c.style, { left: `${screen.offsetLeft}px`, top: `${screen.offsetTop}px`, width: `${W}px`, height: `${H}px` });
+    const ctx = c.getContext("2d");
+    if (!ctx) return;
+    const cw = W / this.term.cols;
+    const ch = H / this.term.rows;
+    const color = this.theme(this.host.config()).terminal.cursor;
+    const style = this.term.options.cursorStyle ?? "block";
+    const box = (p: Pt): [number, number, number, number] =>
+      style === "bar" ? [p.x * cw, p.y * ch, Math.max(2, cw * 0.18), ch] : style === "underline" ? [p.x * cw, p.y * ch + ch * 0.85, cw, ch * 0.15] : [p.x * cw, p.y * ch, cw, ch];
+    const a = box(from);
+    const z = box(to);
+    const lerp = (u: number, v: number, k: number) => u + (v - u) * k;
+    const start = performance.now();
+    const duration = 150;
+    cancelAnimationFrame(this.trailFrame);
+    const frame = (now: number) => {
+      const m = trailProgress((now - start) / duration);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      if (m.alpha <= 0) return;
+      const head = a.map((v, i) => lerp(v, z[i], m.head)) as [number, number, number, number];
+      const tail = a.map((v, i) => lerp(v, z[i], m.tail)) as [number, number, number, number];
+      const hull = convexHull([...corners(...head), ...corners(...tail)]);
+      ctx.globalAlpha = 0.55 * m.alpha;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      hull.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+      ctx.closePath();
+      ctx.fill();
+      this.trailFrame = requestAnimationFrame(frame);
+    };
+    this.trailFrame = requestAnimationFrame(frame);
   }
 
   private renderGhost(): void {
@@ -1018,6 +1106,17 @@ export class TerminalPane {
     return this.sessionId != null && !this.exited;
   }
 
+  /** Lignes visibles, en texte brut (miniatures de la vue d'ensemble). */
+  snapshot(maxRows = 60): string[] {
+    const b = this.term.buffer.active;
+    const rows = Math.min(this.term.rows, maxRows);
+    const start = b.viewportY + this.term.rows - rows;
+    const out: string[] = [];
+    for (let i = 0; i < rows; i++) out.push(b.getLine(start + i)?.translateToString(true) ?? "");
+    while (out.length && out[out.length - 1] === "") out.pop();
+    return out;
+  }
+
   get displayTitle(): string {
     return this.title || this.profile?.name || "Terminal";
   }
@@ -1028,6 +1127,8 @@ export class TerminalPane {
   }
 
   dispose(): void {
+    cancelAnimationFrame(this.trailFrame);
+    this.trail?.remove();
     this.exitHintMode();
     this.hideGhost();
     this.resizeObserver.disconnect();

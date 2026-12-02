@@ -117,5 +117,7 @@ export function applyAppearance(config: Config, override?: Theme): Theme {
   root.dataset.topbar = config.main.topbar.style ?? "tabs";
   root.classList.toggle("corner-marks", w.style === "brackets" || !!w.corner_marks);
   root.classList.toggle("no-anim", !config.animations.enabled);
+  // Effets visuels (appearance.toml › [effects]) ; anciens fichiers : rien.
+  root.dataset.crt = config.appearance.effects?.crt ?? "off";
   return theme;
 }

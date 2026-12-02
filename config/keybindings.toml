@@ -106,3 +106,4 @@
 # Mode copie au clavier (hjkl, v, y, Échap).
 "ctrl+shift+space" = "copy.mode"
 "ctrl+shift+h" = "hints.mode"
+"alt+e" = "workspace.overview"

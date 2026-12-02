@@ -1,6 +1,6 @@
 [package]
 name = "aether-cli"
-description = "Commandes d'Aether : aether-prompt, aethemes et les plugins (aefetch, aecolors, aeclock, aesys, aejump, aefind, aefm, aegit, aepeek, aehelp, aehist, aenote, aeproc, aematrix)"
+description = "Commandes d'Aether : aether-prompt, aethemes et les plugins (aefetch, aecolors, aeclock, aesys, aejump, aefind, aefm, aegit, aepeek, aehelp, aehist, aenote, aeproc, aematrix, aedisk, aeport, aessh, aedocker, aelog, aejson, aehttp, aemeteo, aemusic)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,6 +9,7 @@ rust-version.workspace = true
 [dependencies]
 aether-config = { path = "../aether-config" }
 aether-prompt = { path = "../aether-prompt" }
+aether-shells = { path = "../aether-shells" }
 crossterm = { version = "0.29", features = ["use-dev-tty"] }
 sysinfo = { version = "0.37", default-features = false, features = ["system", "disk", "network"] }
 unicode-width = "0.2"
@@ -17,6 +18,9 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 trash = "5"
 serde.workspace = true
 serde_json.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Media_Control", "Foundation"] }
 
 [dev-dependencies]
 tempfile.workspace = true
