@@ -4,6 +4,7 @@
 import { parseAnsi, splitRight } from "./ansi";
 import * as ipc from "./ipc";
 import type { Config, PathStyle, PromptStyle, Segment, Theme, WindowEffect } from "./types";
+import { contrast, MIN_TEXT_CONTRAST, rgba, solidHex } from "./theme";
 import { confirmDialog, h, toast } from "./ui";
 
 type Section = "fond" | "texte" | "prompt" | "curseur" | "palette" | "interface";
@@ -93,6 +94,8 @@ interface StudioHost {
 export class Studio {
   private overlay: HTMLDivElement | null = null;
   private draft!: Theme;
+  /** Vérifications de lisibilité des lignes de couleur affichées. */
+  private checks: (() => void)[] = [];
   private baseId = "";
   private section: Section = "texte";
   private dirty = false;
@@ -239,17 +242,32 @@ export class Studio {
   private colorRow(path: string, label: string, sample = ""): HTMLElement {
     const value = (getPath(this.draft, path) as string | null) ?? "#000000";
     const input = h("input", { type: "color", "aria-label": label });
-    input.value = value.slice(0, 7);
+    // Le sélecteur ne connaît que #rrggbb : « #fff » ou « #rrggbbaa » s'y affichaient en noir.
+    input.value = solidHex(value) ?? "#000000";
     const code = h("code", {}, value);
     const sampleEl = h("span", { class: "studio-sample" }, sample);
     sampleEl.style.color = value;
+    // Texte et curseur : avertir tout de suite s'ils ne se liront pas sur le fond.
+    const watched = path === "terminal.foreground" || path === "terminal.cursor" || path === "terminal.background";
+    const warn = h("span", { class: "studio-warn", role: "status" });
+    const check = () => {
+      if (!watched) return;
+      const bg = solidHex(this.draft.terminal.background) ?? "#000000";
+      const fg = solidHex(this.draft.terminal.foreground) ?? bg;
+      const cur = solidHex(this.draft.terminal.cursor) ?? bg;
+      const low = path === "terminal.cursor" ? contrast(cur, bg) < 1.8 : contrast(fg, bg) < MIN_TEXT_CONTRAST;
+      warn.textContent = low ? (path === "terminal.cursor" ? "⚠ curseur invisible sur ce fond" : "⚠ texte illisible sur ce fond : Aether le remplacera par un texte lisible") : "";
+    };
+    check();
+    this.checks.push(check);
     input.oninput = () => {
       setPath(this.draft, path, input.value);
       code.textContent = input.value;
       sampleEl.style.color = input.value;
+      for (const c of this.checks) c();
       this.touch();
     };
-    return h("label", { class: "studio-row" }, h("span", { class: "studio-row-label" }, h("span", {}, label), sample ? sampleEl : null), h("span", { class: "studio-row-value" }, code, input));
+    return h("label", { class: "studio-row" }, h("span", { class: "studio-row-label" }, h("span", {}, label), sample ? sampleEl : null, warn), h("span", { class: "studio-row-value" }, code, input));
   }
 
   private pills<T>(label: string, options: [T, string][], current: T, set: (v: T) => void): HTMLElement {
@@ -289,6 +307,7 @@ export class Studio {
   }
 
   private renderControls(): void {
+    this.checks = [];
     const d = this.draft;
     const sec = SECTIONS.find((s) => s.id === this.section)!;
     const items: HTMLElement[] = [h("div", { class: "studio-section-head" }, h("h2", {}, sec.label), h("p", {}, sec.hint))];
@@ -499,8 +518,7 @@ export class Studio {
     lines.push(h("div", { class: "pgap" }), palette);
 
     const opacity = d.window.opacity ?? this.host.config().appearance.window.opacity ?? 0.92;
-    const n = Number.parseInt(t.background.slice(1, 7), 16);
-    this.preview.style.background = `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${opacity})`;
+    this.preview.style.background = rgba(solidHex(t.background) ?? "#1e1e2e", opacity);
     this.preview.style.color = fgc;
     this.preview.style.borderColor = d.ui.border;
     this.preview.replaceChildren(...lines);

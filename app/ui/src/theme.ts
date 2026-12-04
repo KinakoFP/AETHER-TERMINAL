@@ -11,6 +11,45 @@ export function hexToRgb(hex: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
+/**
+ * Couleur opaque « #rrggbb » à partir de « #rgb », « #rrggbb » ou « #rrggbbaa »
+ * (les trois formats acceptés dans les thèmes). La transparence est retirée :
+ * un texte à alpha nul serait invisible. `null` si ce n'est pas une couleur.
+ */
+export function solidHex(c: string | null | undefined): string | null {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec((c ?? "").trim());
+  if (!m) return null;
+  const h = m[1].length === 3 ? [...m[1]].map((x) => x + x).join("") : m[1].slice(0, 6);
+  return `#${h.toLowerCase()}`;
+}
+
+function luminance(hex: string): number {
+  const lin = (v: number) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  const [r, g, b] = hexToRgb(hex);
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+/** Rapport de contraste WCAG entre deux couleurs opaques (1 à 21). */
+export function contrast(a: string, b: string): number {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+
+/** Contraste minimal du texte du terminal sur son fond. */
+export const MIN_TEXT_CONTRAST = 3;
+
+/**
+ * `fg` s'il se lit sur `bg`, sinon un texte clair ou foncé selon le fond :
+ * un thème ne peut plus rendre le terminal illisible.
+ */
+export function readableOn(fg: string | null, bg: string, min = MIN_TEXT_CONTRAST): string {
+  if (fg && contrast(fg, bg) >= min) return fg;
+  return luminance(bg) > 0.4 ? "#1e1e2e" : "#e6e6ef";
+}
+
 export function rgba(hex: string, alpha: number): string {
   const [r, g, b] = hexToRgb(hex);
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
@@ -18,31 +57,38 @@ export function rgba(hex: string, alpha: number): string {
 
 export function xtermTheme(t: Theme): ITheme {
   const c = t.terminal;
+  // Couleurs ramenées au format que xterm comprend (#rrggbb) : un code court
+  // (#fff) ou une transparence (#rrggbb00) donnait un texte faux ou invisible.
+  const bg = solidHex(c.background) ?? "#1e1e2e";
+  const fg = readableOn(solidHex(c.foreground), bg);
+  const opt = (v: string) => solidHex(v) ?? undefined;
   return {
-    foreground: c.foreground,
+    foreground: fg,
     // Fond transparent : c'est le panneau qui porte la couleur et l'opacité.
     // On garde la teinte du thème (alpha 0) pour que les calculs de couleur
     // de xterm (texte atténué, contraste) se fassent sur la bonne base.
-    background: `${c.background.slice(0, 7)}00`,
-    cursor: c.cursor,
-    cursorAccent: c.cursor_text,
-    selectionBackground: c.selection,
-    black: c.black,
-    red: c.red,
-    green: c.green,
-    yellow: c.yellow,
-    blue: c.blue,
-    magenta: c.magenta,
-    cyan: c.cyan,
-    white: c.white,
-    brightBlack: c.bright_black,
-    brightRed: c.bright_red,
-    brightGreen: c.bright_green,
-    brightYellow: c.bright_yellow,
-    brightBlue: c.bright_blue,
-    brightMagenta: c.bright_magenta,
-    brightCyan: c.bright_cyan,
-    brightWhite: c.bright_white,
+    background: `${bg}00`,
+    // Curseur toujours visible sur le fond, texte dessous lisible sur le curseur.
+    cursor: readableOn(solidHex(c.cursor), bg, 1.8),
+    cursorAccent: readableOn(solidHex(c.cursor_text), readableOn(solidHex(c.cursor), bg, 1.8)),
+    // La sélection peut garder sa transparence : elle passe sous le texte.
+    selectionBackground: /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(c.selection ?? "") ? c.selection : (opt(c.selection) ?? "#585b7080"),
+    black: opt(c.black),
+    red: opt(c.red),
+    green: opt(c.green),
+    yellow: opt(c.yellow),
+    blue: opt(c.blue),
+    magenta: opt(c.magenta),
+    cyan: opt(c.cyan),
+    white: opt(c.white),
+    brightBlack: opt(c.bright_black),
+    brightRed: opt(c.bright_red),
+    brightGreen: opt(c.bright_green),
+    brightYellow: opt(c.bright_yellow),
+    brightBlue: opt(c.bright_blue),
+    brightMagenta: opt(c.bright_magenta),
+    brightCyan: opt(c.bright_cyan),
+    brightWhite: opt(c.bright_white),
   };
 }
 

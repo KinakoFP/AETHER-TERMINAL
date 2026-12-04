@@ -1628,11 +1628,14 @@ export class App implements PaneHost {
       const built = this.buildWorkspace(ws, def.cwd);
       this.tabs.push(built.tab);
       this.workspace.append(built.tab.view);
-      starts.push(...built.panes.map(async ({ pane, command }) => {
+      starts.push(...built.panes.map(async ({ pane, command }, i) => {
+        // Démarrages légèrement décalés : lancer plusieurs PowerShell exactement
+        // en même temps ralentit beaucoup chacun d'eux sous Windows.
+        if (i > 0) await new Promise((r) => window.setTimeout(r, 120 * i));
         await pane.start();
         if (command) {
-          await pane.whenReady();
-          pane.send(`${command}\r`);
+          if (await pane.whenReady()) pane.send(`${command}\r`);
+          else pane.note(`Aether : « ${command} » n'a pas été lancé, le shell n'était pas prêt. Tapez-le quand le prompt apparaît.`);
         }
       }));
     }

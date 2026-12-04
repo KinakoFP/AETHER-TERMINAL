@@ -260,4 +260,6 @@ export interface SpawnResult {
   id: number;
   pid: number | null;
   profile: Profile;
+  /** Marques de prompt chargées : on sait quand le shell est prêt. */
+  integrated?: boolean;
 }

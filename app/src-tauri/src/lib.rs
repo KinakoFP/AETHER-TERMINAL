@@ -228,6 +228,9 @@ struct SpawnResult {
     id: SessionId,
     pid: Option<u32>,
     profile: Profile,
+    /// L'intégration (marques de prompt) est chargée : l'interface sait alors
+    /// exactement quand le shell est prêt à recevoir une commande.
+    integrated: bool,
 }
 
 #[derive(Clone, Serialize)]
@@ -309,7 +312,7 @@ fn spawn_session(
         pid,
         state.started.elapsed().as_millis()
     );
-    Ok(SpawnResult { id, pid, profile })
+    Ok(SpawnResult { id, pid, profile, integrated })
 }
 
 #[tauri::command]

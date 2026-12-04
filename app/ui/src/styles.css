@@ -1081,3 +1081,7 @@ body[data-anim-ws="none"] .tab-view.active { animation: none; }
 
 /* Traînée du curseur ([effects] cursor_trail). */
 .cursor-trail { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; }
+
+/* Studio : couleur de texte ou de curseur qui ne se lira pas sur le fond. */
+.studio-warn { display: block; font-size: 11px; color: var(--warning); }
+.studio-warn:empty { display: none; }

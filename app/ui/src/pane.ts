@@ -15,7 +15,7 @@ import { parseOsc133, parseOsc52, parseOsc6973, parseOsc7, parseOsc9 } from "./o
 import { convexHull, corners, isJump, trailProgress, type Pt } from "./trail";
 import { firstWord, sharedHistory, suggestFor } from "./suggest";
 import { NO_EFFECTS, ruleEffects, sshHostOf, sshHostOfCommand, type PaneFacts, type RuleEffects } from "./rules";
-import { effectiveOpacity, xtermTheme } from "./theme";
+import { effectiveOpacity, rgba, solidHex, xtermTheme } from "./theme";
 import type { Config, Profile, Theme } from "./types";
 import { h } from "./ui";
 
@@ -134,6 +134,10 @@ export class TerminalPane {
   /** Résolu au premier prompt du shell (ou après 4 s sans intégration). */
   private ready: Promise<void>;
   private markReady!: () => void;
+  /** La session a l'intégration de prompt (voir whenReady). */
+  private integrated = false;
+  /** Dernière sortie reçue du shell (performance.now()). */
+  private lastOutputAt = 0;
 
   sessionId: number | null = null;
   pid: number | null = null;
@@ -401,7 +405,12 @@ export class TerminalPane {
     this.exitCode = null;
     this.startedAt = Date.now();
     try {
-      const r = await ipc.spawnSession(this.requestedProfile, this.term.cols, this.term.rows, this.startCwd, (data) => this.term.write(data));
+      this.lastOutputAt = 0;
+      const r = await ipc.spawnSession(this.requestedProfile, this.term.cols, this.term.rows, this.startCwd, (data) => {
+        this.lastOutputAt = performance.now();
+        this.term.write(data);
+      });
+      this.integrated = r.integrated ?? false;
       this.sessionId = r.id;
       this.pid = r.pid;
       this.profile = r.profile;
@@ -489,9 +498,31 @@ export class TerminalPane {
     this.host.onTyped(this, d);
   }
 
-  /** Attend que le shell soit prêt à recevoir une commande. */
-  whenReady(): Promise<void> {
-    return Promise.race([this.ready, new Promise<void>((r) => window.setTimeout(r, 4000))]);
+  /**
+   * Attend que le shell soit prêt à recevoir une commande ; `false` s'il n'a
+   * pas répondu à temps. Avec l'intégration, on attend son premier prompt (et
+   * pas un délai fixe : plusieurs PowerShell qui démarrent ensemble sous
+   * Windows dépassent facilement quelques secondes, et une commande tapée au
+   * milieu de leur démarrage était perdue ou bloquait la fenêtre). Sans
+   * intégration, on attend que le shell ait affiché quelque chose puis se taise.
+   */
+  async whenReady(): Promise<boolean> {
+    if (this.integrated) {
+      const timeout = new Promise<boolean>((r) => window.setTimeout(() => r(false), 30_000));
+      return Promise.race([this.ready.then(() => true), timeout]);
+    }
+    const start = performance.now();
+    while (performance.now() - start < 15_000) {
+      if (this.exited) return false;
+      if (this.lastOutputAt && performance.now() - this.lastOutputAt > 600) return true;
+      await new Promise((r) => window.setTimeout(r, 100));
+    }
+    return !this.exited;
+  }
+
+  /** Message discret d'Aether dans le terminal (pas envoyé au shell). */
+  note(text: string): void {
+    this.term.write(`\r\n\x1b[2m${text}\x1b[0m\r\n`);
   }
 
   /** Envoie du texte brut au shell (diffusion depuis une autre fenêtre, disposition nommée). */
@@ -1038,13 +1069,13 @@ export class TerminalPane {
     o.cursorStyle = cfg.appearance.cursor.style;
     o.cursorBlink = cfg.appearance.cursor.blink;
     o.scrollback = cfg.main.general.scrollback;
-    o.theme = { ...xtermTheme(t), overviewRulerBorder: "transparent" };
+    // xterm 6 ne comprend pas le mot « transparent » ici et retombe sur du blanc :
+    // d'où la fine ligne blanche à droite du terminal. Couleur à alpha nul.
+    o.theme = { ...xtermTheme(t), overviewRulerBorder: "#00000000" };
     // Thème propre au profil : le fond du panneau suit ce thème.
     if (t !== cfg.themes[cfg.appearance.theme]) {
-      const bg = t.terminal.background;
       const a = effectiveOpacity(cfg, t);
-      const n = Number.parseInt(bg.slice(1, 7), 16);
-      this.el.style.setProperty("--pane-bg", `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`);
+      this.el.style.setProperty("--pane-bg", rgba(solidHex(t.terminal.background) ?? "#1e1e2e", a));
     } else {
       this.el.style.removeProperty("--pane-bg");
     }
