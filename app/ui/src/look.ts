@@ -420,6 +420,9 @@ export class LookPanel {
     const fx = cfg.appearance.effects ?? { crt: "off", cursor_trail: false };
     const trailBtn = h("button", { type: "button", class: `lk-chip wide${fx.cursor_trail ? " on" : ""}`, "aria-pressed": String(fx.cursor_trail) }, fx.cursor_trail ? "Traînée du curseur : oui" : "Traînée du curseur : non");
     trailBtn.onclick = () => this.set([["effects.cursor_trail", !fx.cursor_trail]]);
+    const gpu = cfg.main.general.gpu ?? true;
+    const gpuBtn = h("button", { type: "button", class: `lk-chip wide${gpu ? " on" : ""}`, "aria-pressed": String(gpu) }, gpu ? "Rendu GPU : oui" : "Rendu GPU : non");
+    gpuBtn.onclick = () => this.set([["general.gpu", !gpu]]);
     const visual = this.section(
       "Effets visuels",
       h("span", { class: "lk-label" }, "Écran cathodique (CRT)"),
@@ -427,6 +430,8 @@ export class LookPanel {
       h("span", { class: "lk-desc" }, "Lignes de balayage et vignette ; « Rétro » ajoute la lueur et un léger scintillement."),
       h("div", { class: "lk-chips" }, trailBtn),
       h("span", { class: "lk-desc" }, "Le curseur laisse une traînée quand il saute d'un endroit à l'autre."),
+      h("div", { class: "lk-chips" }, gpuBtn),
+      h("span", { class: "lk-desc" }, "Rendu du texte par la carte graphique. Coupez-le si le texte s'affiche en blocs illisibles."),
     );
 
     // ----------------------------------------------------------- confort
@@ -567,11 +572,48 @@ export class LookPanel {
       h("p", { class: "lk-note soft" }, "Arrangez vos fenêtres (divisions, groupes, plusieurs espaces), lancez dans chacune ce que vous voulez — aefetch, aematrix, aeclock… — puis « Enregistrer les espaces actuels » : tout se rouvrira ainsi."),
     );
 
+    // ----------------------------------------------------------- accent
+    const theme = this.host.currentTheme();
+    const term = theme.terminal;
+    const accentNow = (cfg.appearance.accent || "").toLowerCase();
+    const swatches: [string, string][] = [
+      ["", `Thème (${theme.ui.accent})`],
+      [term.magenta, "Violet"],
+      [term.blue, "Bleu"],
+      [term.cyan, "Cyan"],
+      [term.green, "Vert"],
+      [term.yellow, "Jaune"],
+      [term.red, "Rouge"],
+      [term.bright_magenta, "Rose"],
+      [term.bright_blue, "Bleu clair"],
+    ];
+    const seen = new Set<string>();
+    const accentChips = swatches
+      .map(([c, name]) => [(c || "").toLowerCase(), name] as [string, string])
+      .filter(([c]) => c === "" || (/^#[0-9a-f]{6}$/.test(c) && !seen.has(c) && seen.add(c)))
+      .map(([c, name]) => {
+        const on = accentNow === c;
+        const dot = h("span", { class: "lk-dot", "aria-hidden": "true" });
+        dot.style.background = c || theme.ui.accent;
+        const b = h("button", { type: "button", class: `lk-chip${on ? " on" : ""}`, "aria-pressed": String(on), title: c || theme.ui.accent }, dot, name);
+        b.onclick = () => this.set([["accent", c]]);
+        return b;
+      });
+    const picker = h("input", { type: "color", class: "lk-color", "aria-label": "Autre couleur d'accent", title: "Autre couleur…" }) as HTMLInputElement;
+    picker.value = /^#[0-9a-f]{6}$/.test(accentNow) ? accentNow : (theme.ui.accent.length === 7 ? theme.ui.accent : "#cba6f7");
+    picker.onchange = () => this.set([["accent", picker.value.toLowerCase()]]);
+    const accentSection = this.section(
+      "Couleur d'accent",
+      h("div", { class: "lk-chips" }, ...accentChips, h("label", { class: "lk-chip lk-chip-color" }, picker, "Autre…")),
+      h("span", { class: "lk-desc" }, "En-têtes, onglets, bordure active, prompt et commandes ae*. « Thème » reprend la couleur du thème choisi."),
+    );
+
     const settings = h(
       "div",
       { class: "lk-settings" },
       startSection,
       this.section("Mode", modes),
+      accentSection,
       this.section("Fenêtres", styles),
       arrangementSection,
       h("div", { class: "lk-split" }, this.section("Effet de fond", effects, micaNote), this.section("Réglages", tuning)),

@@ -232,6 +232,10 @@
     "title": "Taille de police par défaut"
   },
   {
+    "id": "terminal.gpu.toggle",
+    "title": "Rendu du texte : carte graphique (WebGL) ou classique"
+  },
+  {
     "id": "terminal.clear",
     "title": "Effacer le tampon de défilement"
   },

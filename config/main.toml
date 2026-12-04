@@ -17,6 +17,10 @@ copy_on_select = true
 launch_at_startup = false
 # Images dans le terminal (Sixel et protocole d'images d'iTerm) : aepeek photo.png.
 images = true
+# Rendu du texte par la carte graphique (WebGL), le plus rapide. Si le texte
+# s'affiche en blocs illisibles (certains pilotes), mettez false : rendu
+# classique, plus lent pour les animations mais toujours net.
+gpu = true
 
 [shell]
 # Charge le moteur de prompt d'Aether dans PowerShell à l'ouverture : prompt du

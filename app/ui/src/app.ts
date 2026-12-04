@@ -43,7 +43,7 @@ import { Palette, type PaletteItem } from "./palette";
 import { TerminalPane, type PaneHost } from "./pane";
 import type { PaneFacts } from "./rules";
 import { SearchBar } from "./search";
-import { Studio } from "./studio";
+import { Studio, type StudioLook } from "./studio";
 import { applyAppearance, effectiveEffect, effectiveOpacity, isTiling } from "./theme";
 import type { CellDef, Config, ConfigError, GridNode, LayoutDef, MonitorInfo, Profile, StatePayload, Theme, WorkspaceDef } from "./types";
 import { confirmDialog, formDialog, h, infoDialog, popupMenu, toast } from "./ui";
@@ -121,7 +121,12 @@ export class App implements PaneHost {
   private activeTab = -1;
   private palette = new Palette();
   private searchBar = new SearchBar();
-  private studio = new Studio(this);
+  private studio = new Studio({
+    config: () => this.state.snapshot.config,
+    preview: (theme, look) => this.studioPreview(theme, look),
+  });
+  /** Configuration d'essai du Studio, appliquée en direct tant qu'il est ouvert. */
+  private previewCfg: Config | null = null;
   private look = new LookPanel(this);
   private overview = new Overview(this.overviewHost());
   private pendingExits = new Map<number, number | null>();
@@ -163,6 +168,7 @@ export class App implements PaneHost {
     });
     await ipc.onConfigChanged((p) => {
       this.state = p;
+      this.previewCfg = null;
       this.errors = p.errors;
       this.applyState();
       // Le panneau Apparence montre déjà le changement : pas de notification à chaque clic.
@@ -333,7 +339,38 @@ export class App implements PaneHost {
   // ------------------------------------------------------------ PaneHost
 
   config(): Config {
-    return this.state.snapshot.config;
+    return this.previewCfg ?? this.state.snapshot.config;
+  }
+
+  /**
+   * Studio : applique un thème et des réglages d'essai à toutes les fenêtres,
+   * sans rien écrire. `null` revient à la vraie configuration.
+   */
+  private studioPreview(theme: Theme | null, look: StudioLook | null): void {
+    if (!theme || !look) {
+      if (!this.previewCfg) return;
+      this.previewCfg = null;
+      this.applyState();
+      return;
+    }
+    const base = this.state.snapshot.config;
+    const a = base.appearance;
+    this.previewCfg = {
+      ...base,
+      main: { ...base.main, general: { ...base.main.general, gpu: look.gpu } },
+      themes: { ...base.themes, [theme.id]: theme },
+      appearance: {
+        ...a,
+        theme: theme.id,
+        accent: "",
+        font: { ...a.font, family: look.family, size: look.size, line_height: look.line_height, weight: look.weight },
+        cursor: { ...a.cursor, style: look.cursor_style, blink: look.blink },
+        window: { ...a.window, opacity: look.opacity, effect: look.effect, style: look.style, radius: look.radius, gap: look.gap, padding: look.padding, border_width: look.border_width },
+        effects: { ...(a.effects ?? { crt: "off", cursor_trail: false }), crt: look.crt, cursor_trail: look.trail },
+        background: look.clear_background ? { ...a.background, image: "" } : a.background,
+      },
+    };
+    this.applyState();
   }
   windowsBuild(): number | null {
     return this.state.windows_build;
@@ -534,16 +571,18 @@ export class App implements PaneHost {
       if (!moving) {
         if (Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 6) return;
         if (!rect) {
-          if (paneOrder(tab.root).length < 2) {
-            toast("Seule fenêtre du groupe : elle reste en place.", "info", 1800);
-            stop();
-            return;
-          }
           const r = pane.el.getBoundingClientRect();
           const w = Math.max(320, Math.round(r.width * 0.75));
           const hgt = Math.max(200, Math.round(r.height * 0.75));
           rect = { x: ev.clientX - view.left - w / 2, y: ev.clientY - view.top - 16, w, h: hgt };
-          this.floatPane(tab, pane, rect);
+          if (paneOrder(tab.root).length < 2 && tab.floating.size === 0) {
+            // Seule fenêtre de l'espace : elle passe en mode libre (Alt+V la remet en place).
+            this.freeSingle(tab, pane, rect);
+          } else if (paneOrder(tab.root).length < 2) {
+            toast("Seule fenêtre du groupe : elle reste en place.", "info", 1800);
+            stop();
+            return;
+          } else this.floatPane(tab, pane, rect);
         }
         off = { x: ev.clientX - view.left - rect.x, y: ev.clientY - view.top - rect.y };
         moving = true;
@@ -630,6 +669,16 @@ export class App implements PaneHost {
     this.renderLayout(tab);
   }
 
+  /** Détache la seule fenêtre d'un espace : mode libre, comme Alt+V. */
+  private freeSingle(tab: Tab, pane: TerminalPane, rect: Rect): void {
+    tab.zoomed = null;
+    tab.floating = new Map([[pane.id, rect]]);
+    tab.restore.clear();
+    tab.free = true;
+    pane.el.style.zIndex = String(++floatZ);
+    this.renderLayout(tab);
+  }
+
   /** Remet une fenêtre indépendante dans le groupe, à côté de `beside`. */
   private regroup(tab: Tab, pane: TerminalPane, beside: number): void {
     if (!tab.floating.delete(pane.id)) return;
@@ -658,14 +707,21 @@ export class App implements PaneHost {
       this.regroup(tab, pane, this.tiledAnchor(tab));
       return;
     }
-    if (paneOrder(tab.root).length < 2) {
-      toast("Seule fenêtre du groupe : ouvrez-en une autre (Alt+D) avant de la détacher.", "info", 2500);
-      return;
-    }
     const v = tab.view.getBoundingClientRect();
     const w = Math.round(v.width * 0.55);
     const hgt = Math.round(v.height * 0.55);
-    this.floatPane(tab, pane, { x: Math.round((v.width - w) / 2), y: Math.round((v.height - hgt) / 2), w, h: hgt });
+    const rect = { x: Math.round((v.width - w) / 2), y: Math.round((v.height - hgt) / 2), w, h: hgt };
+    if (paneOrder(tab.root).length < 2) {
+      if (tab.floating.size > 0) {
+        toast("Seule fenêtre du groupe : ouvrez-en une autre (Alt+D) avant de la détacher.", "info", 2500);
+        return;
+      }
+      this.freeSingle(tab, pane, rect);
+      toast("Fenêtre détachée : tenez l'en-tête pour la déplacer, le coin pour la redimensionner. Alt+V pour la remettre.", "info", 3500);
+      pane.focus();
+      return;
+    }
+    this.floatPane(tab, pane, rect);
     pane.focus();
   }
 
@@ -989,6 +1045,13 @@ export class App implements PaneHost {
     "font.decrease": () => this.activePane()?.zoom(-1),
     "font.reset": () => this.activePane()?.zoom("reset"),
     "terminal.clear": () => this.activePane()?.term.clear(),
+    "terminal.gpu.toggle": () => {
+      const on = !(this.config().main.general.gpu ?? true);
+      ipc
+        .setAppearance([["general.gpu", on]])
+        .then(() => toast(on ? "Rendu du texte : carte graphique (WebGL)" : "Rendu du texte : classique (sans GPU)", "info", 2200))
+        .catch((e) => toast(String(e), "error"));
+    },
     "config.open": () => ipc.openConfigDir().catch((e) => toast(String(e), "error")),
     "config.reload": () =>
       ipc.reloadConfig().catch((errs: ConfigError[]) => {
@@ -1632,8 +1695,9 @@ export class App implements PaneHost {
         // Démarrages légèrement décalés : lancer plusieurs PowerShell exactement
         // en même temps ralentit beaucoup chacun d'eux sous Windows.
         if (i > 0) await new Promise((r) => window.setTimeout(r, 120 * i));
-        await pane.start();
-        if (command) {
+        // PowerShell intégré lance la commande lui-même ; sinon on la tape au premier prompt.
+        const ran = await pane.start(command);
+        if (command && !ran) {
           if (await pane.whenReady()) pane.send(`${command}\r`);
           else pane.note(`Aether : « ${command} » n'a pas été lancé, le shell n'était pas prêt. Tapez-le quand le prompt apparaît.`);
         }
@@ -1810,7 +1874,7 @@ export class App implements PaneHost {
       if (typeof st.masterRatio === "number") tab.masterRatio = clampRatio(st.masterRatio);
       this.tabs.push(tab);
       this.workspace.append(tab.view);
-      for (const p of panes) starts.push(p.start());
+      for (const p of panes) starts.push(p.start().then(() => undefined));
     }
     if (!this.tabs.length) return false;
     this.activeTab = -1;

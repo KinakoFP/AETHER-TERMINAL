@@ -232,6 +232,40 @@ pub fn wallpaper(state: State<'_, AppState>) -> Result<Response, String> {
     Ok(Response::new(bytes))
 }
 
+/// Image du fond d'écran du bureau Windows (pour « Adapter au fond d'écran »).
+/// Le chemin vient du registre ; s'il est vide ou absent (diaporama, image
+/// supprimée), Windows garde une copie dans Themes\TranscodedWallpaper.
+#[tauri::command]
+pub fn desktop_wallpaper() -> Result<Response, String> {
+    let path = desktop_wallpaper_path().ok_or("Fond d'écran du bureau introuvable (couleur unie ?)")?;
+    let bytes = std::fs::read(&path).map_err(|e| format!("{} : {e}", path.display()))?;
+    if bytes.len() > 64 * 1024 * 1024 {
+        return Err("Image du bureau trop lourde (plus de 64 Mo)".into());
+    }
+    Ok(Response::new(bytes))
+}
+
+#[cfg(windows)]
+fn desktop_wallpaper_path() -> Option<std::path::PathBuf> {
+    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+    let from_registry = RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey(r"Control Panel\Desktop")
+        .and_then(|k| k.get_value::<String, _>("Wallpaper"))
+        .ok()
+        .filter(|p| !p.trim().is_empty())
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_file());
+    from_registry.or_else(|| {
+        let p = std::path::PathBuf::from(std::env::var_os("APPDATA")?).join(r"Microsoft\Windows\Themes\TranscodedWallpaper");
+        p.is_file().then_some(p)
+    })
+}
+
+#[cfg(not(windows))]
+fn desktop_wallpaper_path() -> Option<std::path::PathBuf> {
+    None
+}
+
 /// Fenêtre de choix d'image, puis enregistrement dans appearance.toml.
 /// Renvoie le chemin choisi (None si annulé).
 #[tauri::command]

@@ -138,6 +138,9 @@ pub struct General {
     pub launch_at_startup: bool,
     /// Images dans le terminal (Sixel, protocole iTerm).
     pub images: bool,
+    /// Rendu du texte par la carte graphique (WebGL). À couper si le texte
+    /// s'affiche en blocs illisibles avec certains pilotes.
+    pub gpu: bool,
 }
 
 impl Default for General {
@@ -149,6 +152,7 @@ impl Default for General {
             copy_on_select: true,
             launch_at_startup: false,
             images: true,
+            gpu: true,
         }
     }
 }

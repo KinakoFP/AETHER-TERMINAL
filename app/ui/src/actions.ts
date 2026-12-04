@@ -63,6 +63,7 @@ export const ACTION_IDS = [
   "font.increase",
   "font.decrease",
   "font.reset",
+  "terminal.gpu.toggle",
   "terminal.clear",
   "config.open",
   "config.reload",

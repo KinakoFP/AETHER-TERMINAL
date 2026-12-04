@@ -88,6 +88,40 @@ export interface HeaderState {
 
 let nextPaneId = 1;
 
+/**
+ * Panneaux rendus en WebGL. Les terminaux de même police et même thème
+ * partagent un atlas de glyphes : quand il grossit, fusionne ses pages ou est
+ * vidé, seul le panneau qui dessine à ce moment-là se met à jour ; les autres
+ * gardent des positions de glyphes périmées et affichent des blocs illisibles
+ * jusqu'à leur prochain changement. On redessine donc tous les panneaux.
+ */
+const glPanes = new Set<TerminalPane>();
+let atlasFrame = 0;
+let atlasClear = false;
+let atlasWatch = false;
+
+function queueAtlasRepair(clear: boolean): void {
+  atlasClear ||= clear;
+  if (atlasFrame) return;
+  atlasFrame = requestAnimationFrame(() => {
+    atlasFrame = 0;
+    const c = atlasClear;
+    atlasClear = false;
+    for (const p of glPanes) p.repaint(c);
+  });
+}
+
+/** Retour de veille, fenêtre réaffichée, police chargée : le GPU a pu perdre les textures sans le dire. */
+function watchAtlas(): void {
+  if (atlasWatch) return;
+  atlasWatch = true;
+  window.addEventListener("focus", () => queueAtlasRepair(true));
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") queueAtlasRepair(true);
+  });
+  document.fonts?.addEventListener?.("loadingdone", () => queueAtlasRepair(true));
+}
+
 export class TerminalPane {
   readonly id = nextPaneId++;
   readonly el: HTMLDivElement;
@@ -106,6 +140,9 @@ export class TerminalPane {
   readonly search = new SearchAddon();
   private fit = new FitAddon();
   private webgl: WebglAddon | null = null;
+  private themeKey = "";
+  /** Le GPU a perdu le contexte : on reste en rendu classique. */
+  private glLost = false;
   private disposables: IDisposable[] = [];
   private resizeObserver: ResizeObserver;
   private fitQueued = false;
@@ -140,6 +177,13 @@ export class TerminalPane {
   private lastOutputAt = 0;
 
   sessionId: number | null = null;
+  /**
+   * Ce que le terminal renvoie au shell avant que le backend ait donné le
+   * numéro de session. ConPTY demande la position du curseur (ESC[6n) dès son
+   * lancement et n'affiche plus rien tant qu'il n'a pas la réponse : la jeter
+   * laissait la fenêtre vide, sans prompt ni programme.
+   */
+  private pendingInput: ({ text: string } | { bytes: number[] })[] | null = null;
   pid: number | null = null;
   profile: Profile | null = null;
   title = "";
@@ -245,7 +289,7 @@ export class TerminalPane {
     this.term.loadAddon(new Unicode11Addon());
     this.term.unicode.activeVersion = "11";
     this.term.open(termHost);
-    this.enableWebgl();
+    if (cfg.main.general.gpu ?? true) this.enableWebgl();
     if (cfg.main.general.images) {
       try {
         this.term.loadAddon(new ImageAddon({ sixelSupport: true, iipSupport: true, storageLimit: 64, showPlaceholder: true }));
@@ -287,9 +331,9 @@ export class TerminalPane {
     this.disposables.push(
       this.term.onData((d) => this.onInput(d)),
       this.term.onBinary((d) => {
-        if (this.sessionId != null && !this.exited) {
-          void ipc.writeSessionBinary(this.sessionId, Array.from(d, (c) => c.charCodeAt(0) & 0xff));
-        }
+        const bytes = Array.from(d, (c) => c.charCodeAt(0) & 0xff);
+        if (this.sessionId != null && !this.exited) void ipc.writeSessionBinary(this.sessionId, bytes);
+        else this.pendingInput?.push({ bytes });
       }),
       // Les étiquettes ne suivent pas le texte : elles disparaissent s'il bouge.
       this.term.onScroll(() => this.exitHintMode()),
@@ -384,14 +428,45 @@ export class TerminalPane {
       const addon = new WebglAddon();
       addon.onContextLoss(() => {
         // Le GPU a perdu le contexte : on revient au rendu DOM, sans planter.
+        glPanes.delete(this);
         addon.dispose();
         this.webgl = null;
+        this.glLost = true;
+        this.term.refresh(0, this.term.rows - 1);
       });
       this.term.loadAddon(addon);
       this.webgl = addon;
+      // Une page de l'atlas partagé ajoutée ou fusionnée : les autres panneaux doivent se redessiner.
+      addon.onAddTextureAtlasCanvas(() => queueAtlasRepair(false));
+      addon.onRemoveTextureAtlasCanvas(() => queueAtlasRepair(false));
+      addon.onChangeTextureAtlas(() => queueAtlasRepair(false));
+      glPanes.add(this);
+      watchAtlas();
     } catch (e) {
       console.warn("WebGL indisponible, rendu DOM utilisé", e);
       this.webgl = null;
+    }
+  }
+
+  /** Redessine tout le panneau ; `clear` vide aussi l'atlas de glyphes (reconstruit aussitôt). */
+  repaint(clear: boolean): void {
+    if (!this.webgl || !this.el.isConnected) return;
+    try {
+      if (clear) this.webgl.clearTextureAtlas();
+      else this.term.refresh(0, this.term.rows - 1);
+    } catch (e) {
+      console.warn("rafraîchissement WebGL", e);
+    }
+  }
+
+  /** Active ou coupe le rendu WebGL à chaud. */
+  private setGpu(on: boolean): void {
+    if (on && !this.webgl) this.enableWebgl();
+    else if (!on && this.webgl) {
+      glPanes.delete(this);
+      this.webgl.dispose();
+      this.webgl = null;
+      this.term.refresh(0, this.term.rows - 1);
     }
   }
 
@@ -399,30 +474,45 @@ export class TerminalPane {
     return this.webgl ? "webgl" : "dom";
   }
 
-  async start(): Promise<void> {
+  /**
+   * Démarre le shell. `command` : à lancer au démarrage (disposition nommée) ;
+   * renvoie `true` si le shell s'en charge lui-même, `false` s'il faut la
+   * taper une fois le shell prêt.
+   */
+  async start(command: string | null = null): Promise<boolean> {
     this.fitNow();
     this.exited = false;
     this.exitCode = null;
     this.startedAt = Date.now();
+    this.pendingInput = [];
     try {
       this.lastOutputAt = 0;
       const r = await ipc.spawnSession(this.requestedProfile, this.term.cols, this.term.rows, this.startCwd, (data) => {
         this.lastOutputAt = performance.now();
         this.term.write(data);
-      });
+      }, command);
       this.integrated = r.integrated ?? false;
       this.sessionId = r.id;
+      // Réponses du terminal arrivées pendant le lancement, dans l'ordre.
+      for (const p of this.pendingInput ?? []) {
+        if ("text" in p) void ipc.writeSession(r.id, p.text);
+        else void ipc.writeSessionBinary(r.id, p.bytes);
+      }
+      this.pendingInput = null;
       this.pid = r.pid;
       this.profile = r.profile;
       this.requestedProfile = r.profile.id;
       this.applyConfig(this.host.config());
       this.host.onPaneChanged(this);
+      return !!(command && r.ran_command);
     } catch (e) {
+      this.pendingInput = null;
       this.exited = true;
       this.term.write(`\x1b[31mImpossible de démarrer le shell :\x1b[0m ${String(e)}\r\n`);
       this.term.write("\x1b[2mVérifiez profiles.toml (Ctrl+, ouvre le dossier de configuration).\x1b[0m\r\n");
       this.host.onPaneChanged(this);
     }
+    return false;
   }
 
   /** Appelé quand le processus de la session se termine. */
@@ -495,6 +585,7 @@ export class TerminalPane {
       }, 150);
     }
     if (this.sessionId != null) void ipc.writeSession(this.sessionId, d);
+    else this.pendingInput?.push({ text: d });
     this.host.onTyped(this, d);
   }
 
@@ -1056,11 +1147,11 @@ export class TerminalPane {
 
   applyConfig(cfg: Config): void {
     this.updateRules(cfg);
+    this.setGpu((cfg.main.general.gpu ?? true) && !this.glLost);
     this.charW = 0;
     const t = this.theme(cfg);
     const base = this.rules.font_size ?? this.profile?.font_size ?? cfg.appearance.font.size;
     const o = this.term.options;
-    o.theme = xtermTheme(t);
     o.fontFamily = cfg.appearance.font.family;
     o.fontSize = Math.max(6, Math.min(72, base + this.fontDelta));
     o.lineHeight = cfg.appearance.font.line_height;
@@ -1071,7 +1162,14 @@ export class TerminalPane {
     o.scrollback = cfg.main.general.scrollback;
     // xterm 6 ne comprend pas le mot « transparent » ici et retombe sur du blanc :
     // d'où la fine ligne blanche à droite du terminal. Couleur à alpha nul.
-    o.theme = { ...xtermTheme(t), overviewRulerBorder: "#00000000" };
+    // Le thème n'est réappliqué que s'il a changé : chaque affectation fait
+    // reconstruire l'atlas de glyphes WebGL (et ceci tourne à chaque commande).
+    const theme = { ...xtermTheme(t), overviewRulerBorder: "#00000000" };
+    const themeKey = JSON.stringify(theme);
+    if (themeKey !== this.themeKey) {
+      this.themeKey = themeKey;
+      o.theme = theme;
+    }
     // Thème propre au profil : le fond du panneau suit ce thème.
     if (t !== cfg.themes[cfg.appearance.theme]) {
       const a = effectiveOpacity(cfg, t);
@@ -1170,7 +1268,10 @@ export class TerminalPane {
     if (this.sessionId != null) void ipc.killSession(this.sessionId);
     this.sessionId = null;
     for (const d of this.disposables) d.dispose();
+    const gl = glPanes.delete(this);
     this.term.dispose();
     this.el.remove();
+    // L'atlas partagé a pu perdre un utilisateur : les autres se redessinent.
+    if (gl) queueAtlasRepair(false);
   }
 }

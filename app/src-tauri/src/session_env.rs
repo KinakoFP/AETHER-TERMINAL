@@ -47,6 +47,17 @@ fn runs_own_command(args: &[String]) -> bool {
     })
 }
 
+/// Variable d'environnement portant la commande de démarrage d'une fenêtre
+/// (disposition nommée) : le shell l'exécute lui-même, une seule fois.
+pub const STARTUP_VAR: &str = "AETHER_RUN";
+
+/// Fin du script `-Command` de PowerShell : lance la commande de démarrage
+/// puis efface la variable, pour que les programmes lancés ensuite ne la voient
+/// pas. Taper la commande dans le shell au premier prompt la perdait parfois :
+/// PSReadLine ignore ce qui arrive pendant son initialisation, surtout quand
+/// plusieurs PowerShell démarrent ensemble.
+const STARTUP_PWSH: &str = "if ($env:AETHER_RUN) { $__aetherRun = $env:AETHER_RUN; Remove-Item Env:AETHER_RUN; Invoke-Expression $__aetherRun; Remove-Variable __aetherRun }";
+
 pub fn prepare(profile: &Profile, global_integration: bool, root: &Path, tools: Option<&Path>, inherited_path: Option<OsString>) -> Prepared {
     let mut env: Vec<(String, String)> = Vec::new();
     if let Some(dir) = tools {
@@ -80,7 +91,7 @@ pub fn prepare(profile: &Profile, global_integration: bool, root: &Path, tools: 
             // UTF-8 d'abord : Windows PowerShell 5.1 décode sinon la sortie
             // des programmes avec la page de code OEM (accents, symboles).
             args.push(format!(
-                "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Invoke-Expression ((& '{bin}' init pwsh) -join [Environment]::NewLine)"
+                "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Invoke-Expression ((& '{bin}' init pwsh) -join [Environment]::NewLine); {STARTUP_PWSH}"
             ));
             integrated = true;
         }

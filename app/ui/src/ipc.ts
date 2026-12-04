@@ -30,6 +30,7 @@ export function spawnSession(
   rows: number,
   cwd: string | null,
   onOutput: (data: Uint8Array | string) => void,
+  command: string | null = null,
 ): Promise<SpawnResult> {
   const channel = new Channel<unknown>();
   channel.onmessage = (msg) => {
@@ -38,7 +39,7 @@ export function spawnSession(
     else if (Array.isArray(msg)) onOutput(Uint8Array.from(msg as number[]));
     else if (typeof msg === "string") onOutput(msg);
   };
-  return invoke<SpawnResult>("spawn_session", { profileId, cols, rows, cwd, onOutput: channel });
+  return invoke<SpawnResult>("spawn_session", { profileId, cols, rows, cwd, command, onOutput: channel });
 }
 
 export const writeSession = (id: number, data: string) => invoke<void>("write_session", { id, data });
@@ -58,6 +59,12 @@ export const notify = (title: string, body: string) => invoke<void>("notify", { 
 /** Image de fond en octets (vide s'il n'y en a pas). */
 export async function wallpaper(): Promise<Uint8Array> {
   const r = await invoke<ArrayBuffer | number[]>("wallpaper");
+  return r instanceof ArrayBuffer ? new Uint8Array(r) : Uint8Array.from(r);
+}
+
+/** Fond d'écran du bureau Windows, en octets (« Adapter au fond d'écran »). */
+export async function desktopWallpaper(): Promise<Uint8Array> {
+  const r = await invoke<ArrayBuffer | number[]>("desktop_wallpaper");
   return r instanceof ArrayBuffer ? new Uint8Array(r) : Uint8Array.from(r);
 }
 

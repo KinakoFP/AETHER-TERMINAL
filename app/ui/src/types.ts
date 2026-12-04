@@ -146,6 +146,7 @@ export interface Config {
       copy_on_select: boolean;
       launch_at_startup: boolean;
       images: boolean;
+      gpu: boolean;
     };
     topbar: { enabled: boolean; show_profile: boolean; style: "tabs" | "pills" };
     statusbar: { enabled: boolean; items: StatusItem[] };
@@ -262,4 +263,6 @@ export interface SpawnResult {
   profile: Profile;
   /** Marques de prompt chargées : on sait quand le shell est prêt. */
   integrated?: boolean;
+  /** Le shell exécute lui-même la commande de démarrage (sinon on la tape). */
+  ran_command?: boolean;
 }

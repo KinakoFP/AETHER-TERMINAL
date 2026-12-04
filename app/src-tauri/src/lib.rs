@@ -231,6 +231,8 @@ struct SpawnResult {
     /// L'intégration (marques de prompt) est chargée : l'interface sait alors
     /// exactement quand le shell est prêt à recevoir une commande.
     integrated: bool,
+    /// Le shell exécute lui-même la commande de démarrage demandée.
+    ran_command: bool,
 }
 
 #[derive(Clone, Serialize)]
@@ -260,6 +262,7 @@ fn spawn_session(
     cols: u16,
     rows: u16,
     cwd: Option<String>,
+    command: Option<String>,
     on_output: Channel<Response>,
 ) -> Result<SpawnResult, String> {
     // Un profil WSL demandé avant la fin de la détection : on l'attend un peu.
@@ -284,15 +287,23 @@ fn spawn_session(
     let integration = state.current.read().unwrap().config.main.shell.integration;
     let tools = session_env::tools_dir();
     let prepared = session_env::prepare(&profile, integration, &state.paths.root, tools.as_deref(), std::env::var_os("PATH"));
+    let integrated = prepared.integrated;
+    let mut env = prepared.env;
+    // Commande de démarrage : l'intégration PowerShell l'exécute elle-même.
+    // Sinon l'interface la tape au premier prompt (ran_command = false).
+    let command = command.filter(|c| !c.trim().is_empty());
+    let ran_command = integrated && command.is_some();
+    if let (true, Some(c)) = (ran_command, &command) {
+        env.push((session_env::STARTUP_VAR.into(), c.clone()));
+    }
     let spec = SpawnSpec {
         program: profile.command.clone(),
         args: prepared.args,
         cwd: resolve_cwd(cwd, &profile),
-        env: prepared.env,
+        env,
         cols,
         rows,
     };
-    let integrated = prepared.integrated;
     let exit_app = app.clone();
     let (id, pid) = state
         .pty
@@ -312,7 +323,7 @@ fn spawn_session(
         pid,
         state.started.elapsed().as_millis()
     );
-    Ok(SpawnResult { id, pid, profile, integrated })
+    Ok(SpawnResult { id, pid, profile, integrated, ran_command })
 }
 
 #[tauri::command]
@@ -380,8 +391,38 @@ fn appearance_edit(key: &str, value: &serde_json::Value) -> Result<AppearanceEdi
             ("appearance.toml", &["window", "opacity"], ((o * 100.0).round() / 100.0).into())
         }
         "window.style" => ("appearance.toml", &["window", "style"], text(WINDOW_STYLES)?),
+        "accent" => {
+            // "" : la couleur du thème ; sinon #rrggbb.
+            let c = value.as_str().ok_or("couleur attendue")?;
+            let ok = c.is_empty() || (c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|x| x.is_ascii_hexdigit()));
+            if !ok {
+                return Err("couleur d'accent attendue au format #rrggbb".into());
+            }
+            ("appearance.toml", &["accent"], c.to_lowercase().into())
+        }
         "window.effect" => ("appearance.toml", &["window", "effect"], text(EFFECTS)?),
         "window.gap" => ("appearance.toml", &["window", "gap"], pixels()?),
+        "window.padding" => ("appearance.toml", &["window", "padding"], pixels()?),
+        "window.border_width" => (
+            "appearance.toml",
+            &["window", "border_width"],
+            value.as_i64().filter(|n| (0..=8).contains(n)).map(toml_edit::Value::from).ok_or("bord de 0 à 8 px attendu")?,
+        ),
+        "font.family" => {
+            let f = value.as_str().map(str::trim).filter(|f| !f.is_empty() && f.len() <= 200 && !f.contains(['"', '\n'])).ok_or("police attendue")?;
+            ("appearance.toml", &["font", "family"], f.into())
+        }
+        "font.size" => {
+            let n = value.as_f64().filter(|n| (6.0..=72.0).contains(n)).ok_or("taille de 6 à 72 attendue")?;
+            ("appearance.toml", &["font", "size"], ((n * 2.0).round() / 2.0).into())
+        }
+        "font.line_height" => {
+            let n = value.as_f64().filter(|n| (0.8..=3.0).contains(n)).ok_or("interligne de 0.8 à 3 attendu")?;
+            ("appearance.toml", &["font", "line_height"], ((n * 100.0).round() / 100.0).into())
+        }
+        "font.weight" => ("appearance.toml", &["font", "weight"], text(&["normal", "bold", "100", "200", "300", "400", "500", "600", "700", "800", "900"])?),
+        "cursor.style" => ("appearance.toml", &["cursor", "style"], text(&["block", "bar", "underline"])?),
+        "cursor.blink" => ("appearance.toml", &["cursor", "blink"], boolean()?),
         "window.radius" => ("appearance.toml", &["window", "radius"], pixels()?),
         "prompt.style" => ("appearance.toml", &["prompt", "style"], text(&prompt_refs)?),
         "mode" => ("appearance.toml", &["mode"], text(&["classic", "tiling"])?),
@@ -415,6 +456,7 @@ fn appearance_edit(key: &str, value: &serde_json::Value) -> Result<AppearanceEdi
         "effects.crt" => ("appearance.toml", &["effects", "crt"], text(&["off", "subtle", "strong"])?),
         "effects.cursor_trail" => ("appearance.toml", &["effects", "cursor_trail"], boolean()?),
         "animations.enabled" => ("animations.toml", &["enabled"], boolean()?),
+        "general.gpu" => ("main.toml", &["general", "gpu"], boolean()?),
         "general.launch_at_startup" => ("main.toml", &["general", "launch_at_startup"], boolean()?),
         "startup.window" => ("main.toml", &["startup", "window"], text(&["default", "windowed", "maximized", "fullscreen"])?),
         "startup.monitor" => ("main.toml", &["startup", "monitor"], value.as_i64().filter(|n| (1..=16).contains(n)).map(toml_edit::Value::from).ok_or("écran 1 à 16 attendu")?),
@@ -610,6 +652,7 @@ pub fn run() {
             set_appearance,
             preview_prompt,
             save_theme,
+            extras::desktop_wallpaper,
             open_config_dir,
             extras::save_session,
             extras::load_session,
