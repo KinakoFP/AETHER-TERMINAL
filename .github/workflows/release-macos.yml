@@ -113,6 +113,8 @@ jobs:
           - **Mac Apple Silicon (M1 et suivants)** : le fichier `Apple-Silicon.dmg`
           - **Mac Intel** : le fichier `Intel.dmg`
 
+          L'ouverture est testée automatiquement sur Mac Intel. La version Apple Silicon est compilée et signée de la même façon, mais son ouverture n'a pas forcément été testée avant publication.
+
           ## Premier lancement
 
           L'application n'est pas notariée par Apple, macOS la bloque donc la première fois :
