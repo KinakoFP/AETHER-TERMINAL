@@ -98,6 +98,11 @@ impl SessionManager {
         cmd.env("COLORTERM", "truecolor");
         cmd.env("TERM_PROGRAM", "Aether");
         cmd.env("TERM_PROGRAM_VERSION", env!("CARGO_PKG_VERSION"));
+        // Une application macOS ouverte depuis le Finder n'hérite d'aucune
+        // locale : sans cela, le shell afficherait mal les accents.
+        if cfg!(target_os = "macos") && ["LC_ALL", "LC_CTYPE", "LANG"].iter().all(|v| std::env::var_os(v).is_none()) {
+            cmd.env("LC_CTYPE", "UTF-8");
+        }
         // Transmet ces variables aux distributions WSL (sans écraser WSLENV).
         if cfg!(windows) {
             let existing = std::env::var("WSLENV").unwrap_or_default();

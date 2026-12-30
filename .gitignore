@@ -1,4 +1,6 @@
 /target
 /app/node_modules
 /app/src-tauri/gen
+/app/src-tauri/binaries
+/app/src-tauri/sidecars.json
 *.toml.tmp

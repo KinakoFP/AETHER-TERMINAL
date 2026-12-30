@@ -51,6 +51,19 @@ dans `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` ; la remettre à
 Node n'est nécessaire que pour **modifier l'interface** (`app/ui`) : après
 changement, `cd app && npm run build` régénère `app/dist` (à versionner).
 
+## Installation sur macOS
+
+Télécharger le `.dmg` de la [dernière release](https://github.com/KinakoFP/AETHER-TERMINAL/releases/latest)
+(Apple Silicon ou Intel), l'ouvrir et glisser l'application dans
+« Applications ». Elle n'est pas notariée par Apple : au premier lancement,
+macOS la bloque ; passer par Réglages Système › Confidentialité et sécurité ›
+« Ouvrir quand même ».
+
+Pour publier une version : mettre à jour le numéro dans `Cargo.toml`,
+`app/package.json` et `app/src-tauri/tauri.conf.json`, puis pousser un tag
+`vX.Y.Z`. `.github/workflows/release-macos.yml` construit les `.dmg` et crée
+la release.
+
 ## Lancer, tester, compiler
 
 ```powershell
