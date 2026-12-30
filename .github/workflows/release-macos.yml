@@ -125,4 +125,12 @@ jobs:
 
           Le lancement automatique à l'ouverture de session n'est pas encore disponible sur macOS.
           EOF
-          gh release create "$GITHUB_REF_NAME" *.dmg SHA256SUMS.txt --verify-tag --title "Aether Terminal $GITHUB_REF_NAME" --notes-file notes.md
+          # La release existe déjà si elle a été créée depuis le site de GitHub.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" *.dmg SHA256SUMS.txt --clobber
+            if [ -z "$(gh release view "$GITHUB_REF_NAME" --json body --jq .body)" ]; then
+              gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
+            fi
+          else
+            gh release create "$GITHUB_REF_NAME" *.dmg SHA256SUMS.txt --verify-tag --title "Aether Terminal $GITHUB_REF_NAME" --notes-file notes.md
+          fi
