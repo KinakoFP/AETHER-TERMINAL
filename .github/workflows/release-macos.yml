@@ -14,13 +14,15 @@ permissions:
 jobs:
   dmg:
     name: DMG ${{ matrix.label }}
-    runs-on: ${{ matrix.runner }}
+    # Les deux versions sont compilées sur Intel : les machines Apple Silicon de
+    # GitHub sont parfois indisponibles pendant longtemps.
+    runs-on: macos-15-intel
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { runner: macos-15, target: aarch64-apple-darwin, label: Apple-Silicon }
-          - { runner: macos-15-intel, target: x86_64-apple-darwin, label: Intel }
+          - { target: aarch64-apple-darwin, label: Apple-Silicon }
+          - { target: x86_64-apple-darwin, label: Intel }
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
@@ -51,33 +53,41 @@ jobs:
           version="$(jq -r .version src-tauri/tauri.conf.json)"
           cp ../target/${{ matrix.target }}/release/bundle/dmg/*.dmg "../out/Aether-Terminal-$version-${{ matrix.label }}.dmg"
 
-      - name: Vérification (signature, lancement, shell ouvert)
+      - name: Vérification de la signature et de l'architecture
         run: |
-          mkdir -p check
           hdiutil attach out/*.dmg -mountpoint /tmp/aether -nobrowse
           cp -R "/tmp/aether/Aether Terminal.app" /tmp/
           hdiutil detach /tmp/aether
           app="/tmp/Aether Terminal.app"
-          codesign --verify --deep --strict --verbose=2 "$app"
-          "$app/Contents/MacOS/aefetch" | head -20
-          open "$app"
-          sleep 20
-          pid="$(pgrep -x aether-terminal)"
-          screencapture -x check/${{ matrix.label }}.png || true
-          cat "$HOME/Library/Application Support/Aether/logs/"* || true
-          ps -axo pid,ppid,command | awk -v p="$pid" '$2 == p' | tee /tmp/children
-          test -s /tmp/children
+          codesign --verify --deep --strict "$app"
+          arch="${{ matrix.target == 'aarch64-apple-darwin' && 'arm64' || 'x86_64' }}"
+          for f in "$app/Contents/MacOS/"*; do test "$(lipo -archs "$f")" = "$arch"; done
+          ls "$app/Contents/MacOS" | wc -l
+
+      - name: Lancement (l'application s'ouvre et démarre un shell)
+        if: matrix.label == 'Intel'
+        run: scripts/macos-smoke-test.sh "/tmp/Aether Terminal.app"
 
       - uses: actions/upload-artifact@v4
         with:
           name: dmg-${{ matrix.label }}
           path: out/*.dmg
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
+
+  # Ne bloque pas la publication si aucune machine Apple Silicon n'est libre.
+  lancement-apple-silicon:
+    name: Lancement sur Apple Silicon
+    needs: dmg
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
         with:
-          name: verification-${{ matrix.label }}
-          path: check/
+          name: dmg-Apple-Silicon
+      - run: |
+          hdiutil attach *.dmg -mountpoint /tmp/aether -nobrowse
+          cp -R "/tmp/aether/Aether Terminal.app" /tmp/
+          scripts/macos-smoke-test.sh "/tmp/Aether Terminal.app"
 
   release:
     name: Publication
